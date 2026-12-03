@@ -5,6 +5,14 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Remove the unused Cacti 0.8 graph header (top_graph_header.php); upgrades
+  delete it from existing installs
+* issue: Bind the plugin version and the user settings values in the NPC settings
+  queries instead of concatenating them into the SQL
+* issue: Gate npc.php with the NPC realm Cacti registers; the page mapped itself to
+  a realm no user holds, so current 1.2.x refused every user
+* dev: Make the Cacti log writable in CI so the end-to-end tests run instead of
+  being skipped
 * issue: Classify unchecked objects as pending, read active downtime from Nagios
   status, and avoid duplicate service rows across original and retained host configurations
 * issue: Preserve flat hostgroup and servicegroup results after the SQL migration
