@@ -5,6 +5,10 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* feature: Add an Import tab that lists the Nagios hosts not in Cacti and, after a
+  confirmation, maps them to the device with their address or adds them as devices
+* issue: Add imported devices through Cacti's device API instead of running
+  cli/add_device.php
 * feature: Show the Hosts and Services tabs in the Nagios status layout: last update
   and refresh interval, Host and Service Status Totals, coloured and labelled status,
   duration, attempt, a link to the mapped graph and a Problems only filter
