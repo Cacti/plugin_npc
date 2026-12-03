@@ -1094,3 +1094,104 @@ it('selects no group of the listing when the requested id is that of another gro
 
 	expect(array_column($backend->servicegroups($query), 'servicegroup_name'))->toBe(array('x'));
 });
+
+/** Run $body with every notice, warning and deprecation turned into an exception. */
+function npcm_strict(callable $body) {
+	set_error_handler(function ($no, $text) {
+		throw new ErrorException($text, 0, $no);
+	});
+
+	try {
+		return $body();
+	} finally {
+		restore_error_handler();
+	}
+}
+
+it('keeps the newest comment of each object whatever the order Livestatus answers in', function (array $order) {
+	$rows = array(
+		1 => array(1, 1, 0, 'a', '', 'x', 'a old', 1767225000, 1, 0, 1, 0, 0, '', ''),
+		2 => array(2, 1, 0, 'a', '', 'x', 'a new', 1767225300, 1, 0, 1, 0, 0, '', ''),
+		3 => array(3, 1, 0, 'a', '', 'x', 'a newest id', 1767225300, 1, 0, 1, 0, 0, '', ''),
+		4 => array(4, 1, 0, 'a', '', 'y', 'a ack', 1767225200, 4, 0, 1, 0, 0, '', ''),
+		5 => array(5, 1, 0, 'b', '', 'x', 'b old', 1767225100, 1, 0, 1, 0, 0, '', ''),
+		6 => array(6, 1, 0, 'b', '', 'x', 'b new', 1767225400, 1, 0, 1, 0, 0, '', ''),
+		7 => array(7, 1, 0, 'b', '', 'z', 'b ack old', 1767225000, 4, 0, 1, 0, 0, '', ''),
+		8 => array(8, 1, 0, 'b', '', 'z', 'b ack new', 1767225500, 4, 0, 1, 0, 0, '', ''),
+	);
+
+	[$backend] = npcm_backend(
+		array('comments' => array_map(fn ($id) => $rows[$id], $order)),
+		array(array('name1' => 'a', 'name2' => '', 'object_id' => 11), array('name1' => 'b', 'name2' => '', 'object_id' => 12))
+	);
+
+	$latest = $backend->latestComments(new NpcCommentsController(), array(11, 12));
+
+	expect($latest)->toEqualCanonicalizing(array(
+		11 => array('comment' => 'x*|*a newest id', 'acknowledgement' => 'y*|*a ack'),
+		12 => array('comment' => 'x*|*b new', 'acknowledgement' => 'z*|*b ack new'),
+	));
+})->with(array(
+	'ascending'  => array(array(1, 2, 3, 4, 5, 6, 7, 8)),
+	'descending' => array(array(8, 7, 6, 5, 4, 3, 2, 1)),
+	'mixed'      => array(array(3, 8, 1, 6, 4, 2, 7, 5)),
+));
+
+it('sorts comments with no direction like descending and survives a null author', function () {
+	$rows = array(
+		array(1, 1, 0, 'a', '', null, 'one', 1767225000, 1, 0, 1, 0, 0, '', ''),
+		array(2, 1, 0, 'b', '', 'kim', 'two', 1767225100, 1, 0, 1, 0, 0, '', ''),
+		array(3, 1, 0, 'c', '', null, 'three', 1767225200, 1, 0, 1, 0, 0, '', ''),
+	);
+
+	[$backend] = npcm_backend(array('comments' => $rows));
+
+	$query       = new NpcCommentsController();
+	$query->sort = 'author_name';
+	$query->dir  = null;
+
+	$ids = npcm_strict(fn () => array_column($backend->comments($query), 'internal_comment_id'));
+
+	expect($ids)->toBe(array(2, 3, 1));
+});
+
+it('lists the members of servicegroups by group, host and description whatever the order of the answers', function () {
+	[$backend] = npcm_backend(
+		array(
+			'servicegroups' => array(array('web', 'Web'), array('db', 'DB')),
+			'services'      => array(
+				array_merge(npcm_service('web2', 'HTTP'), array(array('web', 'db'))),
+				array_merge(npcm_service('web1', 'Load'), array(array('web'))),
+				array_merge(npcm_service('web1', 'HTTP'), array(array('web', 'db'))),
+				array_merge(npcm_service('db1', 'MySQL'), array(array('db'))),
+			),
+		)
+	);
+
+	$rows = $backend->servicegroups(new NpcServicegroupsController());
+
+	expect(array_map(fn ($row) => $row['servicegroup_name'] . '/' . $row['host_name'] . '/' . $row['service_description'], $rows))->toBe(array(
+		'db/db1/MySQL', 'db/web1/HTTP', 'db/web2/HTTP', 'web/web1/HTTP', 'web/web1/Load', 'web/web2/HTTP',
+	));
+});
+
+it('keeps the order of rows that compare equal and compares mixed values without notices', function () {
+	$hosts = array(
+		npcm_host('c', array('alias' => null, 'state' => 0)),
+		npcm_host('a', array('alias' => 'same', 'state' => 0)),
+		npcm_host('b', array('alias' => null, 'state' => 0)),
+	);
+
+	[$backend] = npcm_backend(array('hosts' => $hosts));
+
+	$query       = new NpcHostsController();
+	$query->sort = 'current_state';
+
+	expect(array_column($backend->hosts($query), 'host_name'))->toBe(array('c', 'a', 'b'));
+
+	$query       = new NpcHostsController();
+	$query->sort = 'alias';
+	$query->dir  = 'ASC';
+
+	expect(npcm_strict(fn () => array_column($backend->hosts($query), 'host_name')))->toBe(array('c', 'b', 'a'));
+});

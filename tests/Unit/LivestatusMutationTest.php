@@ -185,3 +185,53 @@ it('sends a command with an accepted line and no more than the line', function (
 
 	expect(npc_fake_requests($server))->toBe(array("COMMAND [12] DISABLE_NOTIFICATIONS\n\n"));
 });
+
+it('waits for a slow answer for as long as the timeout allows', function () {
+	$server = npc_fake_livestatus('delayed', 'tcp', '[["web1"]]');
+	$client = new NpcLivestatusClient($server['address'], 3);
+
+	expect($client->fetch('hosts', array('name')))->toBe(array(array('name' => 'web1')));
+});
+
+it('waits for a server that stays silent for the whole timeout and not for much longer', function () {
+	$server = npc_fake_livestatus('silent');
+	$client = new NpcLivestatusClient($server['address'], 1);
+	$start  = microtime(true);
+
+	set_error_handler(function ($no, $text) {
+		throw new ErrorException($text, 0, $no);
+	});
+
+	try {
+		expect(fn () => $client->fetch('hosts', array('name')))->toThrow(NpcLivestatusException::class, 'did not answer in time');
+	} finally {
+		restore_error_handler();
+	}
+
+	$elapsed = microtime(true) - $start;
+
+	expect($elapsed)->toBeGreaterThan(0.9);
+	expect($elapsed)->toBeLessThan(1.6);
+});
+
+it('prints no warning when the connection is refused, even with errors displayed', function () {
+	$socket = stream_socket_server('tcp://127.0.0.1:0');
+	$name   = stream_socket_get_name($socket, false);
+	fclose($socket);
+
+	$client = new NpcLivestatusClient($name, 2);
+	$level  = error_reporting(E_ALL);
+	$show   = ini_set('display_errors', '1');
+
+	ob_start();
+
+	try {
+		expect(fn () => $client->fetch('hosts', array('name')))->toThrow(NpcLivestatusException::class, 'Unable to connect to Livestatus');
+	} finally {
+		$printed = ob_get_clean();
+		ini_set('display_errors', (string) $show);
+		error_reporting($level);
+	}
+
+	expect($printed)->toBe('');
+});
