@@ -174,18 +174,15 @@ function plugin_npc_uninstall() {
 }
 
 function npc_config_arrays() {
-	global $user_auth_realms, $user_auth_realm_filenames, $npc_date_format, $npc_time_format;
+	global $user_auth_realms, $npc_date_format, $npc_time_format;
 	global $npc_default_settings, $npc_log_level, $npc_config_type;
 
 	if (isset($_SESSION['sess_user_id'])) {
 		$user_id=$_SESSION['sess_user_id'];
 
-		$npc_realm = db_fetch_cell_prepared("SELECT id FROM plugin_config WHERE directory = ?", array('npc'));
 		$npc_enabled = db_fetch_cell_prepared("SELECT status FROM plugin_config WHERE directory = ?", array('npc'));
 
 		if ($npc_enabled == '1') {
-			$user_auth_realm_filenames['npc.php'] = 9000 + $npc_realm;
-
 			$npc_log_level = array(
 				'0' => __('None', 'npc'),
 				'1' => __('ERROR - Log errors only', 'npc'),
