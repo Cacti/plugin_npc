@@ -43,19 +43,24 @@ not implemented in this version.
 
 2) The screens are built with jQuery on the Cacti theme. ExtJS is not used.
 
-3) The data of a screen is requested as JSON. The Hosts, Services and Event Log
+3) The status comes from a running Nagios 4 or Naemon through Livestatus, or,
+   as before, from the NDOUtils tables in the Cacti database. The Data Source
+   setting selects one; NDOUtils stays the default.
+
+4) The data of a screen is requested as JSON. The Hosts, Services and Event Log
    screens refresh themselves every Portlet Refresh Rate seconds. Changing the
    tab loads a new page.
 
-4) Host and service commands are written to the Nagios command file. The
+5) Host and service commands are sent through Livestatus, or written to the
+   Nagios command file for the NDOUtils data source. The
    Acknowledge, Add Comment, Schedule Downtime and Schedule Check options of the
    command dialog do not send the values those commands need, and NPC rejects
    them with "Missing required parameter". Enable and Disable Notifications
    need nothing more than the host or service and are accepted.
 
-5) A "Nagios Host Mapping" drop-down on the Cacti device page.
+6) A "Nagios Host Mapping" drop-down on the Cacti device page.
 
-6) The command line scripts `perfdata.php` and `cli.php`, which print Nagios
+7) The command line scripts `perfdata.php` and `cli.php`, which print Nagios
    performance data in the form a Cacti data input method reads.
 
 Importing Nagios hosts into Cacti (N2C) and per user screen layouts have server
@@ -108,8 +113,10 @@ Below are the minimum requirements:
 - PHP 8.2 or later. The CI workflow runs PHP 8.2 through 8.5 and includes a
   non-blocking PHP 8.6 experimental job.
 - MySQL or MariaDB, as required by Cacti.
-- NDOUtils 1.4b7
-- Nagios 3.x
+- One of:
+  - Nagios 4 or Naemon with the Livestatus broker module (the tests use
+    Naemon 1.6.0 with naemon-livestatus).
+  - Legacy: Nagios 3.x with NDOUtils 1.4b7.
 
 The plugin needs no PHP extension beyond the ones Cacti itself needs. Importing
 hosts from Nagios runs `cli/add_device.php` with `exec()`, which needs `php` in
@@ -172,11 +179,23 @@ column (`npc_host_object_id`) on the Cacti `host` table, the two realms, and the
 settings `npc_date_format`, `npc_time_format` and `npc_log_level` with their
 defaults.
 
-Without NDO2DB feeding Nagios data into NPC the dashboard (and other screens)
-will be empty.
+Without a Livestatus address, or NDO2DB feeding Nagios data into the NPC
+tables, the dashboard (and other screens) will be empty.
 
 Next, there are a few NPC settings to add/update. Goto Console > Configuration >
 Settings > NPC.
+
+* **Data Source** - Livestatus or NDOUtils tables (legacy, the default). See
+  [Configuring Livestatus](#configuring-livestatus).
+
+* **Livestatus Address** - The Livestatus Unix socket, for example
+  `/var/cache/naemon/live`, or `host:port` of a Livestatus TCP listener, for
+  example `192.0.2.10:6557` or `[2001:db8::10]:6557`. A path has to be absolute
+  and may not contain `.` or `..` segments; NPC only ever connects to it when it
+  is a socket.
+
+* **Livestatus Timeout** - Seconds, 1 to 60, default 10, for connecting to
+  Livestatus and receiving one answer. Answers larger than 16 MB are refused.
 
 * **Remote Commands** - Check the checkbox to enable remote commands (off by
   default). At the moment this is system wide. A user also needs the "NPC Global
@@ -184,9 +203,11 @@ Settings > NPC.
   the realm is checked by name, so no page of that name exists in the plugin
   directory.
 
-* **Nagios Command File Path** - Add the path to the Nagios command file. It
-  will be something like /usr/local/nagios/var/rw/nagios.cmd. The web server
-  user has to be able to read and write the file.
+* **Nagios Command File Path** - NDOUtils data source only. Add the path to the
+  Nagios command file. It will be something like
+  /usr/local/nagios/var/rw/nagios.cmd. The web server user has to be able to
+  read and write the file. With Livestatus, commands go through the Livestatus
+  socket instead.
 
 * **Nagios URL** - The URL of the Nagios web interface. The value is stored and
   handed to the page, but no screen uses it in this version.
@@ -256,7 +277,38 @@ which prints the end time and performance data of the checks in that range.
 scripts names `--datasource` and does not list all options; the options above
 are the ones the code reads.
 
-## Configuring Nagios
+## Configuring Livestatus
+
+Load the Livestatus broker module in Nagios 4 or Naemon. With Naemon's
+`naemon-livestatus` package, `/etc/naemon/module-conf.d/livestatus.cfg` holds
+the line, with either a Unix socket:
+
+```console
+broker_module=/usr/lib/naemon/naemon-livestatus/livestatus.so /var/cache/naemon/live
+```
+
+or a TCP listener:
+
+```console
+broker_module=/usr/lib/naemon/naemon-livestatus/livestatus.so inet_addr=0.0.0.0:6557
+```
+
+For a Unix socket, the web server user needs read and write access to the
+socket, for example by membership in the `naemon` group. Livestatus over TCP
+has no authentication: anyone who can reach the port can read the status and
+send commands, so let only the Cacti server reach it.
+
+Then set Data Source to Livestatus and the Livestatus Address under Console >
+Configuration > Settings > NPC. NPC gives every host, service and group an ID
+in the `npc_objects` table the first time it lists it; objects that NDOUtils
+listed before keep their ID, so host and graph mappings carry over.
+
+With Livestatus, these parts still read the NDOUtils tables and show nothing
+without them: the Nagios Host Mapping drop-down on the device page, the host
+import, `perfdata.php` and `cli.php`, and the check performance, notification
+and state history data.
+
+## Configuring Nagios for NDOUtils (legacy)
 
 Refer to the Nagios documentation for installation. Some parts of NPC like
 reporting and the status map use the Nagios interface by wrapping the Nagios
@@ -450,6 +502,20 @@ php tests/bin/patch-coverage.php coverage/clover.xml origin/develop 100
 php tests/bin/check-i18n-pot.php origin/develop
 php tests/bin/validate-manifest.php
 ```
+
+The end-to-end tests of the Livestatus data source need a Naemon with
+Livestatus. `tests/naemon` builds one with hosts and services in a fixed mix of
+states; the CI workflow starts it before the tests:
+
+```shell
+docker build -t npc-naemon-test plugins/npc/tests/naemon
+docker run -d --name npc-naemon -p 127.0.0.1:6557:6557 npc-naemon-test
+NPC_TEST_LIVESTATUS=127.0.0.1:6557 include/vendor/bin/pest --configuration=plugins/npc/phpunit.xml
+```
+
+Without `NPC_TEST_LIVESTATUS` those tests are skipped. With
+`NPC_LIVESTATUS_LISTEN=unix` the container listens on
+`/var/cache/naemon/live` instead, for a test through a shared volume.
 
 `patch-coverage.php` fails when fewer than 100 percent of the changed lines of
 the measured files are executed. `check-i18n-pot.php` fails when translatable
