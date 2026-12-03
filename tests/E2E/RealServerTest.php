@@ -251,6 +251,21 @@ it('shows the frame to a user with the NPC realm', function (string $tab, string
 	'quote and statement'     => array("x';breakout();'", 'dashboard'),
 ));
 
+it('opens the frame for every user who holds the NPC realm', function (string $user) {
+	$response = npc_rs_request($user, 'GET', ['module' => 'layout', 'action' => 'drawFrame']);
+
+	expect($response['status'])->toBe(200);
+	expect($response['body'])->toContain("currentTab:       'dashboard'");
+})->with(['viewer', 'commander', 'admin']);
+
+it('answers a user without the NPC realm with the Cacti permission page', function () {
+	$response = npc_rs_request('nobody', 'GET', ['module' => 'layout', 'action' => 'drawFrame']);
+
+	expect($response['body'])->toContain('Permission Denied');
+	expect($response['body'])->toContain('You are not permitted to access this section of Cacti.');
+	expect($response['body'])->not->toContain('currentTab');
+});
+
 it('answers every listing from the database', function (string $module, string $action) {
 	$response = npc_rs_request('viewer', 'GET', array('module' => $module, 'action' => $action));
 	$body     = npc_rs_json($response);

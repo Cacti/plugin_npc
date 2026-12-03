@@ -256,6 +256,34 @@ it('stores the default settings of a new user as one literal value', function ()
 	expect(npc_db_settings_users($pdo))->toContain(1);
 });
 
+it('keeps the realms Cacti registered for the NPC pages', function () {
+	$pdo = $GLOBALS['npc_db'];
+
+	if ($pdo->query("SHOW TABLES LIKE 'plugin_realms'")->rowCount() === 0) {
+		$this->markTestSkipped('Cacti plugin realm table is not available.');
+	}
+
+	// The mapping api_plugin_load_realms() builds: plugin realm id + 100.
+	$registered = $pdo->query("SELECT file, id + 100 FROM plugin_realms WHERE plugin = 'npc' ORDER BY file")->fetchAll(PDO::FETCH_KEY_PAIR);
+	$registered = array_map('intval', $registered);
+
+	expect(array_keys($registered))->toBe(['npc.php', 'npc1.php']);
+
+	$restore                              = $GLOBALS['user_auth_realm_filenames'] ?? null;
+	$GLOBALS['user_auth_realm_filenames'] = $registered;
+	$_SESSION['sess_user_id']             = 1;
+
+	try {
+		npc_config_arrays();
+		$mapped = $GLOBALS['user_auth_realm_filenames'];
+	} finally {
+		unset($_SESSION['sess_user_id']);
+		$GLOBALS['user_auth_realm_filenames'] = $restore;
+	}
+
+	expect($mapped)->toBe($registered);
+});
+
 it('runs the upgrade against the real tables when the stored version is old', function () {
 	$pdo = $GLOBALS['npc_db'];
 

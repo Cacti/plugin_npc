@@ -372,6 +372,12 @@ if (!function_exists('cacti_escapeshellarg')) {
 	}
 }
 
+if (!function_exists('api_plugin_load_realms')) {
+	function api_plugin_load_realms() {
+		$GLOBALS['__test_realms_loaded'] = ($GLOBALS['__test_realms_loaded'] ?? 0) + 1;
+	}
+}
+
 if (!function_exists('api_user_realm_auth')) {
 	function api_user_realm_auth($filename = '') {
 		return !in_array($filename, $GLOBALS['__test_denied_realms'] ?? array(), true);
