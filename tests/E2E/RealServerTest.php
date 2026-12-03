@@ -481,11 +481,15 @@ it('no longer serves the retired graph header', function () {
 	$state    = $GLOBALS['npc_rs'];
 	$response = npc_http($state['server'], 'GET', 'plugins/npc/top_graph_header.php', ['action' => 'zoom', 'local_graph_id' => '1'], $state['jars']['admin'], 'real-server');
 
-	/* PHP's built-in server answers a missing file with the directory's
-	   index.php, which is the plugin's redirect stub. */
-	expect($response['status'])->toBe(302);
-	expect($response['location'])->toBe('../index.php');
-	expect($response['body'])->toBe('');
+	/* Depending on the PHP version, the built-in server answers a missing
+	   file with 404 or with the directory's index.php, which is the
+	   plugin's redirect stub. Either way the retired header is not run. */
+	expect($response['status'])->toBeIn([302, 404]);
+
+	if ($response['status'] == 302) {
+		expect($response['location'])->toBe('../index.php');
+		expect($response['body'])->toBe('');
+	}
 });
 
 it('sends an empty response for the configuration bootstrap', function () {
