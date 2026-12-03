@@ -37,7 +37,6 @@ npc/                     # Repository root (install to plugins/npc/ in Cacti)
 ├── nagioscmd.php        # Nagios external command interface
 ├── npc.php              # Main NPC UI entry point
 ├── perfdata.php         # Performance data ingestion
-├── top_graph_header.php # Graph header integration
 ├── upgrade_schema.sql   # Schema upgrade reference
 ├── INFO                 # Plugin metadata (name, version, compat)
 ├── README.md

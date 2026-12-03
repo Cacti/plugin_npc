@@ -1,5 +1,7 @@
 {
-    "tombstones": [],
+    "tombstones": [
+        "top_graph_header.php"
+    ],
     "expected": [
         "CHANGELOG.md",
         "INFO",
@@ -19,7 +21,6 @@
         "npc.php",
         "perfdata.php",
         "setup.php",
-        "top_graph_header.php",
         "upgrade_schema.sql"
     ],
     "whitelist": []
