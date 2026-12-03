@@ -123,7 +123,7 @@ class NpcNagiosController extends Controller {
 	 */
 	function command($params) {
 		/* Get the passed command */
-		$cmd = $params['command'];
+		$cmd = isset($params['command']) && is_string($params['command']) ? $params['command'] : '';
 
 		$globalCommands = array(
 			'DISABLE_EVENT_HANDLERS',
@@ -215,7 +215,7 @@ class NpcNagiosController extends Controller {
 		}
 
 		/* Some forms require extra business logic */
-		if ($cmd == "SCHEDULE_HOSTGROUP_SVC_DOWNTIME" && $params['hosts'] == 'true') {
+		if ($cmd == "SCHEDULE_HOSTGROUP_SVC_DOWNTIME" && isset($params['hosts']) && $params['hosts'] === 'true') {
 			$cmd = 'SCHEDULE_HOSTGROUP_HOST_DOWNTIME';
 			$nagios->setCommand($cmd, $args);
 			$backend->sendCommand(rtrim($nagios->getCommand(), "\n"));
