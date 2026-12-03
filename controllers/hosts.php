@@ -20,8 +20,11 @@ class NpcHostsController extends Controller {
 		$comments = new NpcCommentsController;
 		$hosts = $this->flattenArray($results);
 		$latest = $comments->getLatestForObjects(array_column($hosts, 'host_object_id'));
+		$now = time();
 
 		for ($i = 0; $i < count($hosts); $i++) {
+			$hosts[$i]['state_duration'] = $this->stateDuration($hosts[$i]['last_state_change'] ?? '', $now);
+
 			if ($hosts[$i]['problem_has_been_acknowledged']) {
 				$hosts[$i]['acknowledgement'] = $latest[$hosts[$i]['host_object_id']]['acknowledgement'] ?? 0;
 			}

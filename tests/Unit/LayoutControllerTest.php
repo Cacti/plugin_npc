@@ -99,3 +99,31 @@ it('escapes quotes in the saved date format and Nagios URL', function () {
 	expect($html)->toContain("dateFormat:       'Y\\'m'");
 	expect($html)->toContain("nagiosUrl:        'https://nagios.example/\\'x'");
 });
+
+it('loads the status colours and passes the Cacti URL and the interface text', function () {
+	$html = npc_layout_output('services');
+
+	expect($html)->toContain("<link href='plugins/npc/css/npc.css'");
+	expect($html)->toContain('cactiUrl:         ' . json_encode($GLOBALS['config']['url_path'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ',');
+	expect($html)->toContain('"Service Status Totals":"Service Status Totals"');
+	expect($html)->toContain('"Updated every {seconds} seconds":"Updated every {seconds} seconds"');
+	expect($html)->toContain('"Showing {shown} of {total}":"Showing {shown} of {total}"');
+});
+
+it('offers the commands only with the command realm and remote commands enabled', function ($denied, $enabled, $expected) {
+	$GLOBALS['__test_denied_realms'] = $denied;
+	$GLOBALS['__test_config']        = array('npc_nagios_commands' => $enabled);
+
+	try {
+		$html = npc_layout_output('hosts');
+	} finally {
+		$GLOBALS['__test_denied_realms'] = array();
+		$GLOBALS['__test_config']        = array();
+	}
+
+	expect($html)->toContain('canCommand:       ' . $expected . ',');
+})->with(array(
+	'realm and setting'      => array(array(), 'on', 'true'),
+	'setting off'            => array(array(), '', 'false'),
+	'no command realm'       => array(array('npc1.php'), 'on', 'false'),
+));
