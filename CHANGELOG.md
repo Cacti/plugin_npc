@@ -5,6 +5,8 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Send a ticked Sticky box of the Acknowledge Problem command as type 2, the
+  sticky acknowledgement of Nagios Core, which reads 1 as a normal acknowledgement
 * feature: Add an Import tab that lists the Nagios hosts not in Cacti and, after a
   confirmation, maps them to the device with their address or adds them as devices
 * issue: Add imported devices through Cacti's device API instead of running
