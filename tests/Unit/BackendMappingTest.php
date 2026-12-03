@@ -1047,3 +1047,50 @@ it('asks the database once for each id of a duplicated list', function () {
 	expect($graphs[0]['params'])->toBe(array(11));
 	expect(substr_count($graphs[0]['sql'], '?'))->toBe(1);
 });
+
+it('gives a downtime, a hostgroup and a servicegroup that Cacti has no object for the id 0', function () {
+	[$backend] = npcm_backend(array(
+		'downtimes'     => array(array(3, 0, 0, 'ghost', '', 'ann', 'x', 1767225000, 1767225100, 1767228700, 1, 3600, 0)),
+		'hostgroups'    => array(array('nogroup', 'No Group')),
+		'hosts'         => array(array('h1', array('nogroup'), 0, 1, '')),
+		'servicegroups' => array(array('nosg', 'No SG')),
+		'services'      => array(array_merge(npcm_service('h1', 'HTTP'), array(array('nosg')))),
+	));
+
+	expect($backend->downtime(new NpcDowntimeController())[0]['object_id'])->toBe(0);
+
+	$hostgroups = $backend->hostgroups(new NpcHostgroupsController());
+
+	expect($hostgroups[0]['hostgroup_id'])->toBe(0);
+	expect($hostgroups[0]['hostgroup_object_id'])->toBe(0);
+
+	$servicegroups = $backend->servicegroups(new NpcServicegroupsController());
+
+	expect($servicegroups[0]['servicegroup_id'])->toBe(0);
+	expect($servicegroups[0]['servicegroup_object_id'])->toBe(0);
+});
+
+it('selects no group of the listing when the requested id is that of another group', function () {
+	[$backend] = npcm_backend(
+		array(
+			'hostgroups'    => array(array('a', 'A'), array('b', 'B')),
+			'hosts'         => array(array('h1', array('a', 'b'), 0, 1, '')),
+			'servicegroups' => array(array('x', 'X'), array('y', 'Y')),
+			'services'      => array(array_merge(npcm_service('h1', 'HTTP'), array(array('x', 'y')))),
+		),
+		array(
+			array('name1' => 'a', 'name2' => '', 'object_id' => 31), array('name1' => 'b', 'name2' => '', 'object_id' => 32),
+			array('name1' => 'x', 'name2' => '', 'object_id' => 41), array('name1' => 'y', 'name2' => '', 'object_id' => 42),
+		)
+	);
+
+	$query     = new NpcHostgroupsController();
+	$query->id = '32';
+
+	expect(array_column($backend->hostgroups($query), 'hostgroup_name'))->toBe(array('b'));
+
+	$query     = new NpcServicegroupsController();
+	$query->id = '41';
+
+	expect(array_column($backend->servicegroups($query), 'servicegroup_name'))->toBe(array('x'));
+});
