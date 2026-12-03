@@ -202,6 +202,16 @@ jobs:
     - name: Set expected Cacti version for unit tests
       run: echo -n "${{ env.CACTI }}" | sudo tee ${{ github.workspace }}/cacti/plugins/npc/tests/.cacti-version > /dev/null
 
+    # The installer runs as root and leaves cacti.log owned by root. The
+    # end-to-end tests in tests/E2E/RealServerTest.php serve this Cacti with
+    # PHP's built-in server and cut the log back after provoking warnings, so
+    # they skip unless the runner can write it.
+    - name: Make the Cacti log writable for the tests
+      run: |
+        sudo chown -R www-data:runner ${{ github.workspace }}/cacti/log
+        sudo find ${{ github.workspace }}/cacti/log -type d -exec chmod 775 {} \;
+        sudo find ${{ github.workspace }}/cacti/log -type f -exec chmod 664 {} \;
+
     - name: Run Pest Unit Tests
       run: |
         cd ${{ github.workspace }}/cacti
