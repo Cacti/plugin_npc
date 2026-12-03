@@ -1044,17 +1044,6 @@ class NagiosCmd {
 			)
 		),
 
-		'PROCESS_FILE' => array(
-			'file_name' => array(
-				'required' => true,
-				'type' => 'string'
-			),
-			'delete' => array(
-				'required' => true,
-				'type' => 'boolean'
-			)
-		),
-
 		'PROCESS_HOST_CHECK_RESULT' => array(
 			'host_name' => array(
 				'required' => true,
@@ -1714,8 +1703,8 @@ class NagiosCmd {
     function setCommand($cmd, $args) {
 
         // Check that the command is valid
-        if (!array_key_exists($cmd, $this->commands)) {
-            $this->message = $cmd . ' is not a valid command.';
+        if (!is_string($cmd) || !array_key_exists($cmd, $this->commands)) {
+            $this->message = __('%s is not a valid command.', is_string($cmd) ? $cmd : '', 'npc');
             return(false);
         }
 
@@ -1725,30 +1714,111 @@ class NagiosCmd {
             return(false);
         }
 
-
-        // Build the command string as we go:
-        $now = date('U');
-        $this->command = "[$now] $cmd";
+        $values = array();
 
         foreach ($this->commands[$cmd] as $param => $attrib) {
-            if ($attrib['required']) {
-                if (!array_key_exists($param, $args)) {
-                    $this->message = 'Missing required parameter: ' . $param;
-                    return(false);
-                }
+            /* Every argument of every command is required; an empty one is missing. */
+            if (!array_key_exists($param, $args) || $args[$param] === '' || $args[$param] === null) {
+                $this->message = __('Missing required parameter: %s', $param, 'npc');
+                return(false);
             }
 
-            if ($attrib['type'] == 'boolean') {
-                if ($args[$param] != 1 && $args[$param] != 0) {
-                    $this->message = $param . ' must be equal to 1 or 0';
-                    return(false);
-                }
+            $value = $this->validateValue($param, $attrib['type'], $args[$param]);
+
+            if ($value === false) {
+                return(false);
             }
 
-            $this->command .= ";" . $args[$param];
+            $values[$param] = $value;
+        }
+
+        if (!$this->validateCommand($cmd, $values)) {
+            return(false);
+        }
+
+        // Build the command string
+        $this->command = '[' . date('U') . '] ' . $cmd;
+
+        foreach ($values as $value) {
+            $this->command .= ';' . $value;
         }
 
         $this->command .= "\n";
+
+        return(true);
+    }
+
+    /**
+     * validateValue
+     *
+     * Check one argument against its type. A Nagios command is one line of
+     * fields separated by semicolons, so no argument may contain a line break,
+     * another control character or, except for the free text comment, a
+     * semicolon.
+     *
+     * @param  string $param The parameter name
+     * @param  string $type  boolean, integer or string
+     * @param  mixed  $value The value from the request
+     * @return string|false  The value as written to the command, false when invalid
+     */
+    private function validateValue($param, $type, $value) {
+        if (is_int($value)) {
+            $value = (string) $value;
+        }
+
+        if (!is_string($value)) {
+            $this->message = __('%s is not valid.', $param, 'npc');
+            return(false);
+        }
+
+        switch ($type) {
+            case 'boolean':
+                if ($value !== '0' && $value !== '1') {
+                    $this->message = __('%s must be equal to 1 or 0', $param, 'npc');
+                    return(false);
+                }
+
+                return($value);
+            case 'integer':
+                if (!preg_match('/^[0-9]{1,10}$/D', $value) || (int) $value > 2147483647) {
+                    $this->message = __('%s must be a whole number from 0 to 2147483647.', $param, 'npc');
+                    return(false);
+                }
+
+                return((string) (int) $value);
+            default:
+                $max = $param === 'comment' ? 1024 : 255;
+
+                if (strlen($value) > $max || preg_match('/[\x00-\x1f\x7f]/', $value)
+                    || ($param !== 'comment' && strpos($value, ';') !== false)) {
+                    $this->message = __('%s contains characters that are not allowed or is too long.', $param, 'npc');
+                    return(false);
+                }
+
+                return($value);
+        }
+    }
+
+    /**
+     * validateCommand
+     *
+     * Checks that involve more than one argument.
+     *
+     * @param  string $cmd    The command
+     * @param  array  $values The validated arguments
+     * @return boolean
+     */
+    private function validateCommand($cmd, $values) {
+        if (isset($values['start_time'], $values['end_time']) && $values['start_time'] !== '' && $values['end_time'] !== ''
+            && (int) $values['end_time'] <= (int) $values['start_time']) {
+            $this->message = __('The end time must be after the start time.', 'npc');
+            return(false);
+        }
+
+        if (isset($values['fixed'], $values['duration']) && $values['fixed'] === '0' && (int) $values['duration'] <= 0) {
+            $this->message = __('A flexible downtime needs a duration.', 'npc');
+            return(false);
+        }
 
         return(true);
     }

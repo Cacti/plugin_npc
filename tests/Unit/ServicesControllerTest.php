@@ -55,3 +55,15 @@ it('uses three database reads for a 25-service page', function () {
 	expect($result['response']['value']['items'])->toHaveCount(25);
 	expect($GLOBALS['__test_db_fetch_log'])->toHaveCount(3);
 });
+
+it('gives each service the seconds it has been in its state', function () {
+	$GLOBALS['__test_db_results']['db_fetch_assoc_prepared']['FROM npc_servicestatus'] = array(
+		array('service_object_id' => 1, 'problem_has_been_acknowledged' => 0, 'scheduled_downtime_depth' => 0, 'last_state_change' => date('Y-m-d H:i:s', time() - 90)),
+		array('service_object_id' => 2, 'problem_has_been_acknowledged' => 0, 'scheduled_downtime_depth' => 0, 'last_state_change' => '0000-00-00 00:00:00'),
+	);
+
+	$items = json_decode((new NpcServicesController())->getServices(), true)['response']['value']['items'];
+
+	expect($items[0]['state_duration'])->toBeGreaterThanOrEqual(90)->toBeLessThan(150);
+	expect($items[1]['state_duration'])->toBeNull();
+});

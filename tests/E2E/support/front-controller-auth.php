@@ -195,3 +195,7 @@ function html_end_box($trailing_br = true, $div = false) {
 function get_md5_include_js($path, $async = false) {
 	return "<script src='" . $path . "'></script>";
 }
+
+function get_md5_include_css($path) {
+	return "<link href='" . $path . "' rel='stylesheet'>";
+}

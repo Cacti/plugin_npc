@@ -288,6 +288,26 @@ class Controller {
     }
 
     /**
+     * stateDuration
+     *
+     * How long a host or service has been in its current state, the Duration
+     * column of the Hosts and Services tabs.
+     *
+     * @param  string $last_state_change  'Y-m-d H:i:s', or the zero date when it never changed
+     * @param  int    $now                the current time
+     * @return int|null  seconds, or null when the time of the change is not known
+     */
+    function stateDuration($last_state_change, $now) {
+        $changed = strtotime((string) $last_state_change);
+
+        if ($changed === false || $changed <= 0) {
+            return null;
+        }
+
+        return max(0, $now - $changed);
+    }
+
+    /**
      * perfdataOutput
      *
      * Reduces Nagios perfdata to the "label:value" pairs a Cacti data input

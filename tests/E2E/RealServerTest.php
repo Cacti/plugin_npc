@@ -163,7 +163,10 @@ afterAll(function () {
 		}
 
 		$db->prepare('DELETE FROM npc_comments WHERE instance_id = ?')->execute(array(99));
-		$db->prepare('DELETE FROM npc_objects WHERE object_id = ?')->execute(array(9300));
+		$db->prepare('DELETE FROM npc_objects WHERE object_id IN (?, ?)')->execute(array(9300, 9310));
+		$db->prepare('DELETE FROM npc_hosts WHERE host_object_id = ?')->execute(array(9310));
+		$db->prepare('DELETE FROM npc_hoststatus WHERE host_object_id = ?')->execute(array(9310));
+		$db->prepare('DELETE FROM host WHERE npc_host_object_id = ?')->execute(array(9310));
 		$db->prepare('DELETE FROM npc_logentries WHERE instance_id = ?')->execute(array(99));
 		$db->prepare('DELETE FROM npc_hostchecks WHERE instance_id = ?')->execute(array(99));
 		$db->prepare('DELETE FROM data_input WHERE name LIKE ?')->execute(array('NPC - Perfdata - e2e%'));
@@ -448,11 +451,12 @@ it('runs the host import for a user with the devices realm without running reque
 });
 
 it('rejects a host import with unusable parameters', function (array $override, string $message) {
+	/* Not 9301: the import above maps that object to the device it adds. */
 	$response = npc_rs_request('admin', 'POST', array_merge(array(
 		'module'           => 'sync',
 		'action'           => 'import',
 		'p_description'    => 'e2e import',
-		'p_host_object_id' => '9301',
+		'p_host_object_id' => '9302',
 		'p_ip'             => '192.0.2.77',
 		'p_cache_id'       => 'e2e',
 		'p_template_id'    => '1',
@@ -463,6 +467,24 @@ it('rejects a host import with unusable parameters', function (array $override, 
 	'template id with a suffix' => array(array('p_template_id' => '7 id'), 'Invalid import parameters'),
 	'empty address'             => array(array('p_ip' => ''), 'Invalid import parameters'),
 ));
+
+it('shows a Nagios host name with markup as text in the import message', function () {
+	$db = $GLOBALS['npc_rs']['db'];
+
+	npc_db_insert($db, 'object', array(9310, 99, 1, '<b>e2e markup<b>', ''));
+	$db->prepare('INSERT INTO npc_hosts (instance_id, config_type, host_object_id, alias, address) VALUES (?, ?, ?, ?, ?)')->execute(array(99, 1, 9310, 'e2e markup', '192.0.2.78'));
+	$db->prepare('INSERT INTO npc_hoststatus (instance_id, host_object_id, current_state, has_been_checked) VALUES (?, ?, ?, ?)')->execute(array(99, 9310, 0, 1));
+
+	$save = npc_rs_request('admin', 'POST', array('module' => 'import', 'action' => 'save', 'selected_items' => '9310', 'template_id' => '0'));
+
+	expect($save['status'])->toBe(302);
+
+	$page = npc_rs_request('admin', 'GET', array('module' => 'layout', 'action' => 'drawFrame', 'tab' => 'import'));
+
+	expect($page['body'])->toContain('&lt;b&gt;e2e markup&lt;b&gt;: added as Cacti device');
+	expect($page['body'])->not->toContain('<b>e2e markup');
+	expect($page['body'])->not->toContain('&amp;lt;b&amp;gt;e2e markup');
+});
 
 it('refuses the host import to a user without the devices realm', function (string $user) {
 	$response = npc_rs_request($user, 'POST', array('module' => 'sync', 'action' => 'import', 'p_description' => 'e2e import', 'p_ip' => '192.0.2.77', 'p_template_id' => '1'));

@@ -11,6 +11,7 @@
         "cli.php",
         "config.php",
         "controllers/",
+        "css/",
         "images/",
         "includes/",
         "index.php",

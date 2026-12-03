@@ -20,6 +20,7 @@ class NpcServicesController extends Controller {
 
 		$comments = new NpcCommentsController;
 		$latest = $comments->getLatestForObjects(array_column($services, 'service_object_id'));
+		$now = time();
 
 		for ($i = 0; $i < count($services); $i++) {
 			foreach ($services[$i] as $k => $v) {
@@ -30,6 +31,8 @@ class NpcServicesController extends Controller {
 			}
 
 			unset($services[$i]['Host']);
+
+			$services[$i]['state_duration'] = $this->stateDuration($services[$i]['last_state_change'] ?? '', $now);
 
 			if ($services[$i]['problem_has_been_acknowledged']) {
 				$services[$i]['acknowledgement'] = $latest[$services[$i]['service_object_id']]['acknowledgement'] ?? 0;

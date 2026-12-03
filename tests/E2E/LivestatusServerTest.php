@@ -90,7 +90,11 @@ beforeAll(function () {
 	$grants = array(
 		'viewer'    => array($realm('npc.php')),
 		'commander' => array($realm('npc.php'), $realm('npc1.php')),
+		/* 3 is the Devices realm (host.php) of Cacti */
+		'importer'  => array($realm('npc.php'), 3),
 	);
+
+	$state['max_device'] = (int) $db->query('SELECT COALESCE(MAX(id), 0) FROM host')->fetchColumn();
 
 	$password          = bin2hex(random_bytes(8));
 	$state['password'] = $password;
@@ -151,6 +155,18 @@ afterAll(function () {
 				$db->prepare('DELETE FROM settings WHERE name = ?')->execute(array($name));
 			} else {
 				$db->prepare('REPLACE INTO settings (name, value) VALUES (?, ?)')->execute(array($name, $old));
+			}
+		}
+
+		/* The devices the import added, removed the way Cacti removes them */
+		if (isset($state['max_device'])) {
+			$statement = $db->prepare('SELECT id FROM host WHERE id > ?');
+			$statement->execute(array($state['max_device']));
+			$added = $statement->fetchAll(PDO::FETCH_COLUMN);
+
+			if (count($added)) {
+				exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($GLOBALS['config']['base_path'] . '/cli/remove_device.php') .
+					' --id=' . implode(',', array_map('intval', $added)) . ' --confirm --quiet');
 			}
 		}
 
@@ -363,4 +379,151 @@ it('reports an unreachable Livestatus instead of an empty page', function () {
 	expect($response['status'])->toBe(502);
 	expect($out['success'])->toBeFalse();
 	expect($out['msg'])->toContain('Unable to connect to Livestatus');
+});
+
+/** The page of a tab as the named user. */
+function npc_ls_page($user, $tab) {
+	$state = $GLOBALS['npc_ls'];
+
+	return npc_http($state['server'], 'GET', 'plugins/npc/npc.php', array('module' => 'layout', 'action' => 'drawFrame', 'tab' => $tab), $state['jars'][$user], 'livestatus');
+}
+
+it('offers the command links only to a user with the commands realm', function () {
+	$viewer    = npc_ls_page('viewer', 'services');
+	$commander = npc_ls_page('commander', 'services');
+
+	expect($viewer['status'])->toBe(200);
+	expect($viewer['body'])->toContain('plugins/npc/css/npc.css?');
+	expect($viewer['body'])->toContain('canCommand:       false,');
+	expect($viewer['body'])->toContain('"Service Status Totals":"Service Status Totals"');
+	expect($commander['body'])->toContain('canCommand:       true,');
+});
+
+it('gives the status screens the attempt and state duration of each service', function () {
+	$out  = npc_ls_request('viewer', 'GET', array('module' => 'services', 'action' => 'getServices', 'p_state' => 'not_ok', 'limit' => '1000'));
+	$rows = npc_ls_items($out);
+
+	expect($rows)->not->toBe(array());
+
+	foreach ($rows as $row) {
+		expect($row['state_duration'])->toBeInt()->toBeGreaterThanOrEqual(0);
+		expect((int) $row['current_check_attempt'])->toBeGreaterThanOrEqual(1);
+		expect((int) $row['max_check_attempts'])->toBeGreaterThanOrEqual((int) $row['current_check_attempt']);
+		expect(array_key_exists('local_graph_id', $row))->toBeTrue();
+	}
+});
+
+it('schedules a flexible service downtime with its own duration', function () {
+	$marker = $GLOBALS['npc_ls']['marker'] . '-flexible';
+	$start  = time() + 600;
+
+	$out = npc_ls_request('commander', 'POST', array(
+		'module' => 'nagios', 'action' => 'command', 'p_command' => 'SCHEDULE_SVC_DOWNTIME',
+		'p_host_name' => 'web1', 'p_service_description' => 'HTTP', 'p_start_time' => (string) $start, 'p_end_time' => (string) ($start + 7200),
+		'p_fixed' => '0', 'p_trigger_id' => '0', 'p_duration' => '1800', 'p_author' => 'commander', 'p_comment' => $marker,
+	));
+
+	expect($out)->toBe(array('success' => true));
+	expect(npc_ls_eventually(fn () => count(npc_ls_naemon('downtimes', array('id'), array(NpcLql::filter('comment', '=', $marker)))) === 1))->toBeTrue();
+
+	$row = npc_ls_naemon('downtimes', array('fixed', 'duration', 'start_time', 'end_time'), array(NpcLql::filter('comment', '=', $marker)))[0];
+
+	expect($row)->toBe(array('fixed' => 0, 'duration' => 1800, 'start_time' => $start, 'end_time' => $start + 7200));
+});
+
+it('refuses a command with values Nagios would misread and sends nothing', function ($fields, $message) {
+	$marker = $GLOBALS['npc_ls']['marker'] . '-refused-' . substr(md5($message), 0, 6);
+	$start  = time();
+
+	$out = npc_ls_request('commander', 'POST', array_merge(array(
+		'module' => 'nagios', 'action' => 'command', 'p_command' => 'SCHEDULE_HOST_DOWNTIME',
+		'p_host_name' => 'db1', 'p_start_time' => (string) $start, 'p_end_time' => (string) ($start + 600),
+		'p_fixed' => '1', 'p_trigger_id' => '0', 'p_duration' => '600', 'p_author' => 'commander', 'p_comment' => $marker,
+	), $fields));
+
+	expect($out['success'])->toBeFalse();
+	expect($out['msg'])->toContain($message);
+
+	usleep(500000);
+
+	expect(npc_ls_naemon('downtimes', array('id'), array(NpcLql::filter('comment', '=', $marker))))->toBe(array());
+})->with(array(
+	'end before start'          => array(array('p_end_time' => '1'), 'The end time must be after the start time.'),
+	'flexible without duration' => array(array('p_fixed' => '0', 'p_duration' => '0'), 'needs a duration'),
+	'not a number'              => array(array('p_duration' => '10m'), 'duration must be a whole number'),
+	'author too long'           => array(array('p_author' => str_repeat('a', 256)), 'author contains characters'),
+	'missing author'            => array(array('p_author' => ''), 'Missing required parameter: author'),
+));
+
+/** A request to npc.php as the named user that answers with a page. */
+function npc_ls_page_request($user, $method, array $fields) {
+	$state = $GLOBALS['npc_ls'];
+
+	if ($method === 'POST') {
+		$fields['__csrf_magic'] = $state['tokens'][$user];
+	}
+
+	return npc_http($state['server'], $method, 'plugins/npc/npc.php', $fields, $state['jars'][$user], 'livestatus');
+}
+
+it('keeps the Import tab from a user without the Devices realm', function () {
+	$page = npc_ls_page('viewer', 'import');
+
+	expect($page['body'])->not->toContain('tab=import');
+	expect($page['body'])->not->toContain("id='npc-import'");
+
+	$ids     = array_column(npc_ls_items(npc_ls_request('viewer', 'GET', array('module' => 'hosts', 'action' => 'getHosts', 'limit' => '50'))), 'host_object_id', 'host_name');
+	$refused = npc_ls_page_request('viewer', 'POST', array('module' => 'import', 'action' => 'save', 'selected_items' => (string) $ids['new1'], 'template_id' => '0'));
+
+	expect($refused['body'])->toContain('You do not have permission to add devices');
+	expect((int) $GLOBALS['npc_ls']['db']->query('SELECT COUNT(*) FROM host WHERE id > ' . (int) $GLOBALS['npc_ls']['max_device'])->fetchColumn())->toBe(0);
+});
+
+it('imports Nagios hosts as Cacti devices after a confirmation', function () {
+	$db   = $GLOBALS['npc_ls']['db'];
+	$ids  = array_column(npc_ls_items(npc_ls_request('viewer', 'GET', array('module' => 'hosts', 'action' => 'getHosts', 'limit' => '50'))), 'host_object_id', 'host_name');
+	$list = npc_ls_page('importer', 'import');
+
+	expect($list['status'])->toBe(200);
+
+	foreach ($ids as $id) {
+		expect($list['body'])->toContain("name='chk_" . $id . "'");
+	}
+
+	$confirm = npc_ls_page_request('importer', 'POST', array(
+		'module' => 'import', 'action' => 'confirm', 'chk_' . $ids['new1'] => 'on', 'chk_' . $ids['v6host'] => 'on', 'template_id' => '0',
+	));
+
+	expect($confirm['status'])->toBe(200);
+	expect($confirm['body'])->toContain('<td>new1</td><td>192.0.2.41</td><td>A new device is added</td>');
+	expect($confirm['body'])->toContain('<td>v6host</td><td>2001:db8::10</td><td>A new device is added</td>');
+	expect((int) $db->query('SELECT COUNT(*) FROM host WHERE id > ' . (int) $GLOBALS['npc_ls']['max_device'])->fetchColumn())->toBe(0);
+
+	preg_match("/name='cache_id' value='([0-9a-f]{16})'/", $confirm['body'], $cache);
+	preg_match("/name='selected_items' value='([0-9,]+)'/", $confirm['body'], $selected);
+
+	$save = npc_ls_page_request('importer', 'POST', array(
+		'module' => 'import', 'action' => 'save', 'selected_items' => $selected[1], 'template_id' => '0', 'cache_id' => $cache[1],
+	));
+
+	expect($save['status'])->toBe(302);
+
+	$devices = $db->query('SELECT description, hostname, CAST(npc_host_object_id AS SIGNED) AS npc_host_object_id FROM host WHERE id > ' . (int) $GLOBALS['npc_ls']['max_device'] . ' ORDER BY description')->fetchAll(PDO::FETCH_ASSOC);
+
+	expect($devices)->toBe(array(
+		array('description' => 'new1', 'hostname' => '192.0.2.41', 'npc_host_object_id' => (int) $ids['new1']),
+		array('description' => 'v6host', 'hostname' => '2001:db8::10', 'npc_host_object_id' => (int) $ids['v6host']),
+	));
+
+	$after = npc_ls_page('importer', 'import');
+
+	expect($after['body'])->not->toContain("name='chk_" . $ids['new1'] . "'");
+	expect($after['body'])->toContain('new1: added as Cacti device');
+
+	/* A second save of the same selection adds nothing */
+	npc_ls_page_request('importer', 'POST', array(
+		'module' => 'import', 'action' => 'save', 'selected_items' => $selected[1], 'template_id' => '0', 'cache_id' => $cache[1],
+	));
+
+	expect((int) $db->query('SELECT COUNT(*) FROM host WHERE id > ' . (int) $GLOBALS['npc_ls']['max_device'])->fetchColumn())->toBe(2);
 });
