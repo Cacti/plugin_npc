@@ -169,6 +169,17 @@ class NpcServicegroupsController extends Controller {
 			return $this->hostStatusCache[$hostname];
 		}
 
+		$this->hostStatusCache[$hostname] = npc_backend()->hostStateByName($this, $hostname);
+
+		return $this->hostStatusCache[$hostname];
+	}
+
+	/**
+	 * The state of a host from the NDO tables, for NpcNdoBackend.
+	 *
+	 * @return int|string The current_state, -1 when unchecked, '0' when unknown
+	 */
+	function ndoHostStateByName($hostname) {
 		$result = db_fetch_row_prepared(
 			'SELECT CASE WHEN hs.has_been_checked = 0 THEN -1 ELSE hs.current_state END AS current_state
 			FROM npc_hoststatus hs
@@ -176,9 +187,7 @@ class NpcServicegroupsController extends Controller {
 			WHERE h.display_name = ?',
 			array($hostname));
 
-		$this->hostStatusCache[$hostname] = cacti_sizeof($result) ? $result['current_state'] : '0';
-
-		return $this->hostStatusCache[$hostname];
+		return cacti_sizeof($result) ? $result['current_state'] : '0';
 	}
 
 	function getServicegroups() {
@@ -220,6 +229,6 @@ class NpcServicegroupsController extends Controller {
 	}
 
 	function setupResultsArray() {
-		return $this->getServicegroups();
+		return npc_backend()->servicegroups($this);
 	}
 }

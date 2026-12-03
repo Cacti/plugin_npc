@@ -174,7 +174,7 @@ class NpcHostgroupsController extends Controller {
 		);
 
 		$obj = new NpcServicesController;
-		$results = $obj->getServiceStatesByHost($host_object_id);
+		$results = npc_backend()->serviceStatesByHost($obj, $host_object_id);
 
 		for ($i = 0; $i < count($results); $i++) {
 			$state_key = $results[$i]['current_state'];
@@ -231,6 +231,6 @@ class NpcHostgroupsController extends Controller {
 	}
 
 	function setupResultsArray() {
-		return $this->getHostgroups();
+		return npc_backend()->hostgroups($this);
 	}
 }

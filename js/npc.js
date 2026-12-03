@@ -15,6 +15,13 @@ var npc = (function($) {
 	var requestVersions = {};
 	var pendingGets = {};
 	var viewVersion = 0;
+	var currentTab = 'dashboard';
+
+	/* The page passes the translations of the interface text in npcConfig.text,
+	   keyed by the English text. */
+	function t(text) {
+		return cfg.text && Object.prototype.hasOwnProperty.call(cfg.text, text) ? cfg.text[text] : text;
+	}
 
 	/* --- state helpers --- */
 
@@ -48,13 +55,21 @@ var npc = (function($) {
 		});
 	}
 
-	function npcPost(params, callback) {
+	/* onFail gets the JSON body of a failed request, when it has one: npc.php
+	   answers an unreachable Livestatus with a 502 and the reason. */
+	function npcPost(params, callback, onFail) {
 		params.__csrf_magic = cfg.csrfToken;
-		$.post(cfg.npcUrl, params, function(data) {
+		var request = $.post(cfg.npcUrl, params, function(data) {
 			if (typeof callback === 'function') {
 				callback(data);
 			}
 		}, 'json');
+
+		if (typeof onFail === 'function') {
+			request.fail(function(xhr) {
+				onFail(xhr && xhr.responseJSON ? xhr.responseJSON : null);
+			});
+		}
 	}
 
 	/* --- rendering helpers --- */
@@ -101,7 +116,7 @@ var npc = (function($) {
 	}
 
 	function stateLabel(val, map, classMap) {
-		var label = map[val] || 'Unknown';
+		var label = t(map[val] || 'Unknown');
 		var cls   = classMap[val] || '';
 		return '<span class="npc-state ' + cls + '">' + escHtml(label) + '</span>';
 	}
@@ -230,51 +245,209 @@ var npc = (function($) {
 		});
 	}
 
-	/* --- hosts tab --- */
+	/* --- hosts and services tabs ---
 
-	function renderHosts(state) {
-		var filter = state || 'any';
-		$('#npc-content').html(
-			'<div id="npc-filter" style="margin-bottom:5px;">' +
-			'<form id="npc-host-filter">' +
-			'<label for="npc-host-state">' + escHtml('State:') + '</label> ' +
-			'<select id="npc-host-state" name="state">' +
-			'<option value="any"' + (filter === 'any' ? ' selected' : '') + '>Any</option>' +
-			'<option value="up"' + (filter === 'up' ? ' selected' : '') + '>Up</option>' +
-			'<option value="down"' + (filter === 'down' ? ' selected' : '') + '>Down</option>' +
-			'<option value="unreachable"' + (filter === 'unreachable' ? ' selected' : '') + '>Unreachable</option>' +
-			'<option value="not_ok"' + (filter === 'not_ok' ? ' selected' : '') + '>Problems</option>' +
-			'</select> ' +
-			'<input type="submit" value="Go" class="ui-button">' +
-			'</form></div>' +
-			'<div id="npc-host-table"></div>'
-		);
+	   The classic Nagios status layout: a header with the time of the last
+	   update, the host and service totals, and one row per host or service. */
 
-		$('#npc-host-filter').on('submit', function(e) {
-			e.preventDefault();
-			loadHostTable($('#npc-host-state').val());
+	var hostStates = [
+		{state: 'up', value: 0, label: 'Up'},
+		{state: 'down', value: 1, label: 'Down', problem: true},
+		{state: 'unreachable', value: 2, label: 'Unreachable', problem: true},
+		{state: 'pending', value: -1, label: 'Pending'}
+	];
+
+	var svcStates = [
+		{state: 'ok', value: 0, label: 'Ok'},
+		{state: 'warning', value: 1, label: 'Warning', problem: true},
+		{state: 'unknown', value: 3, label: 'Unknown', problem: true},
+		{state: 'critical', value: 2, label: 'Critical', problem: true},
+		{state: 'pending', value: -1, label: 'Pending'}
+	];
+
+	/* Seconds as Nagios shows a state duration: 2d 3h 4m 5s. */
+	function formatDuration(seconds) {
+		var s = Number.parseInt(seconds, 10);
+
+		if (!(s >= 0)) {
+			return '';
+		}
+
+		return Math.floor(s / 86400) + 'd ' + Math.floor((s % 86400) / 3600) + 'h ' +
+			Math.floor((s % 3600) / 60) + 'm ' + (s % 60) + 's';
+	}
+
+	function statusCell(value, map, classMap) {
+		return '<td class="npc-status ' + escAttr(classMap[value] || '') + '">' + escHtml(t(map[value] || 'Unknown')) + '</td>';
+	}
+
+	/* Nagios writes the zero date for an object it has not checked yet. */
+	function checkTime(value) {
+		return /^0000-00-00/.test(String(value || '')) ? '' : value;
+	}
+
+	function attempt(row) {
+		if (row.current_check_attempt === undefined || row.current_check_attempt === null) {
+			return '';
+		}
+
+		return escHtml(row.current_check_attempt) + '/' + escHtml(row.max_check_attempts);
+	}
+
+	function graphLink(row) {
+		var id = Number.parseInt(row.local_graph_id, 10);
+
+		if (!(id > 0)) {
+			return '';
+		}
+
+		return '<a href="' + escAttr((cfg.cactiUrl || '') + 'graph.php?action=view&local_graph_id=' + id + '&rra_id=all') +
+			'" title="' + escAttr(t('Graph')) + '">' + escHtml(t('Graph')) + '</a>';
+	}
+
+	/* One totals table: a column per state with its count, a status colour when
+	   the count is not zero, and a link that lists the objects in that state. */
+	function totalsTable(id, title, states, counts, classMap, view) {
+		var html = '<div id="' + id + '" class="cactiTable npc-totals">' +
+			'<div class="cactiTableTitle"><span>' + escHtml(t(title)) + '</span></div>' +
+			'<table class="cactiTable"><thead><tr class="tableHeader">';
+		var problems = 0;
+		var all = 0;
+
+		states.forEach(function(s) {
+			html += '<th class="tableSubHeaderColumn"><a href="#" class="npc-state-filter" data-view="' + view + '" data-state="' + s.state + '">' +
+				escHtml(t(s.label)) + '</a></th>';
 		});
 
-		loadHostTable(filter);
+		html += '</tr></thead><tbody><tr>';
+
+		states.forEach(function(s) {
+			var n = Number.parseInt(counts[s.state], 10) || 0;
+
+			all += n;
+			problems += s.problem ? n : 0;
+			html += '<td class="npc-count' + (n > 0 ? ' npc-status ' + classMap[s.value] : '') + '">' + n + '</td>';
+		});
+
+		html += '</tr></tbody></table><table class="cactiTable"><thead><tr class="tableHeader">' +
+			'<th class="tableSubHeaderColumn"><a href="#" class="npc-state-filter" data-view="' + view + '" data-state="not_ok">' + escHtml(t('All Problems')) + '</a></th>' +
+			'<th class="tableSubHeaderColumn"><a href="#" class="npc-state-filter" data-view="' + view + '" data-state="any">' + escHtml(t('All Types')) + '</a></th>' +
+			'</tr></thead><tbody><tr>' +
+			'<td class="npc-count' + (problems > 0 ? ' npc-status npc-problems' : '') + '">' + problems + '</td>' +
+			'<td class="npc-count">' + all + '</td>' +
+			'</tr></tbody></table></div>';
+
+		return html;
+	}
+
+	function loadTotals() {
+		npcGet({module: 'hosts', action: 'summary'}, function(data) {
+			$('#npc-host-totals').html(totalsTable('npc-host-totals-box', 'Host Status Totals', hostStates, rowsOf(data)[0] || {}, hostStateClass, 'hosts'));
+		});
+
+		npcGet({module: 'services', action: 'summary'}, function(data) {
+			$('#npc-svc-totals').html(totalsTable('npc-svc-totals-box', 'Service Status Totals', svcStates, rowsOf(data)[0] || {}, svcStateClass, 'services'));
+		});
+	}
+
+	function statusHeader(title, filter) {
+		var interval = cfg.portletRefresh || 60;
+
+		return '<div id="npc-status-header" class="cactiTable">' +
+			'<div class="cactiTableTitle"><span>' + escHtml(t(title)) + '</span></div>' +
+			'<table class="cactiTable"><tr>' +
+			'<td>' + escHtml(t('Last Updated:')) + ' <span id="npc-updated"></span></td>' +
+			'<td>' + escHtml(t('Updated every {seconds} seconds').replace('{seconds}', interval)) + '</td>' +
+			'<td><label><input type="checkbox" id="npc-problems"' + (filter === 'not_ok' ? ' checked' : '') + '> ' +
+			escHtml(t('Problems only')) + '</label></td>' +
+			'<td id="npc-shown"></td>' +
+			'</tr></table></div>' +
+			'<div class="npc-totals-row"><div id="npc-host-totals"></div><div id="npc-svc-totals"></div></div>';
+	}
+
+	/* Renders the hosts or services tab for a state filter. */
+	function renderStatus(view, state) {
+		var filter = state || 'any';
+		var title  = view === 'hosts' ? 'Host Status Details For All Hosts' : 'Service Status Details For All Hosts';
+		var table  = view === 'hosts' ? 'npc-host-table' : 'npc-svc-table';
+		var load   = view === 'hosts' ? loadHostTable : loadServiceTable;
+
+		$('#npc-content').html(statusHeader(title, filter) + '<div id="' + table + '"></div>');
+
+		$('#npc-problems').on('change', function() {
+			route(view, this.checked ? 'not_ok' : 'any');
+		});
+
+		/* A host count lists the hosts in that state, a service count the services. */
+		$('#npc-content').off('click', '.npc-state-filter').on('click', '.npc-state-filter', function(e) {
+			e.preventDefault();
+			route($(this).data('view'), $(this).data('state'));
+		});
+
+		loadTotals();
+		load(filter);
+	}
+
+	function renderHosts(state) {
+		renderStatus('hosts', state);
+	}
+
+	function renderServices(state) {
+		renderStatus('services', state);
+	}
+
+	function shownCount(data, rows) {
+		var total = data && data.response && data.response.value ? Number.parseInt(data.response.value.total_count, 10) : rows.length;
+
+		$('#npc-updated').html(escHtml(new Date().toLocaleString()));
+		$('#npc-shown').html(total > rows.length ? escHtml(t('Showing {shown} of {total}').replace('{shown}', rows.length).replace('{total}', total)) : '');
+	}
+
+	function commandLink(cls, host, svc) {
+		if (!cfg.canCommand) {
+			return '';
+		}
+
+		return ' <a href="#" class="' + cls + '" data-host="' + escAttr(host) + '"' +
+			(svc === undefined ? '' : ' data-svc="' + escAttr(svc) + '"') +
+			' title="' + escAttr(t('Commands')) + '" aria-label="' + escAttr(t('Commands')) + '">&#9881;</a>';
+	}
+
+	function statusTable(id, headers, body) {
+		var html = '<div id="' + id + '-box" class="cactiTable"><table class="cactiTable npc-status-table"><thead><tr class="tableHeader">';
+
+		headers.forEach(function(label) {
+			html += '<th class="tableSubHeaderColumn">' + escHtml(t(label)) + '</th>';
+		});
+
+		html += '</tr></thead><tbody>';
+
+		if (body === '') {
+			html += '<tr><td colspan="' + headers.length + '" class="npc-empty">' + escHtml(t('No records found.')) + '</td></tr>';
+		}
+
+		return html + body + '</tbody></table></div>';
 	}
 
 	function loadHostTable(filter) {
-		npcGet({module: 'hosts', action: 'getHosts', p_state: filter}, function(data) {
+		npcGet({module: 'hosts', action: 'getHosts', p_state: filter, limit: 1000}, function(data) {
 			var rows = rowsOf(data);
-			var html = buildTable('hosts-grid', 'Hosts', [
-				{label: 'Host Name', field: 'host_name', render: function(v, row) {
-					return '<a href="#" class="npc-host-link" data-id="' + escAttr(row.host_object_id) + '">' + escHtml(v) + '</a>';
-				}},
-				{label: 'Address', field: 'address'},
-				{label: 'State', field: 'current_state', render: function(v) { return stateLabel(v, hostStateMap, hostStateClass); }},
-				{label: 'Output', field: 'output'},
-				{label: 'Last Check', field: 'last_check'},
-				{label: 'Actions', field: 'host_object_id', render: function(v, row) {
-					return '<a href="#" class="npc-cmd-link" data-host="' + escAttr(row.host_name) +
-						'" title="Commands">&#9881;</a>';
-				}}
-			], rows);
-			$('#npc-host-table').html(html);
+			var body = '';
+
+			rows.forEach(function(row, i) {
+				body += '<tr class="selectable tableRow ' + (i % 2 === 0 ? 'odd' : 'even') + '">' +
+					'<td><a href="#" class="npc-host-link" data-id="' + escAttr(row.host_object_id) + '">' + escHtml(row.host_name) + '</a>' +
+					commandLink('npc-cmd-link', row.host_name) + '</td>' +
+					statusCell(row.current_state, hostStateMap, hostStateClass) +
+					'<td>' + escHtml(checkTime(row.last_check)) + '</td>' +
+					'<td>' + escHtml(formatDuration(row.state_duration)) + '</td>' +
+					'<td>' + attempt(row) + '</td>' +
+					'<td>' + escHtml(row.output) + '</td>' +
+					'<td>' + graphLink(row) + '</td></tr>';
+			});
+
+			$('#npc-host-table').html(statusTable('hosts-grid', ['Host', 'Status', 'Last Check', 'Duration', 'Attempt', 'Status Information', 'Graph'], body));
+			shownCount(data, rows);
 
 			$('#npc-host-table').off('click', '.npc-host-link').on('click', '.npc-host-link', function(e) {
 				e.preventDefault();
@@ -287,55 +460,43 @@ var npc = (function($) {
 			});
 		});
 
-		startAutoRefresh('hosts', function() { loadHostTable(filter); }, null, 'hosts/getHosts');
+		startAutoRefresh('hosts', function() { loadTotals(); loadHostTable(filter); }, null, 'hosts/getHosts');
 	}
 
-	/* --- services tab --- */
+	/* Services grouped by host in host name order; the host name is shown on
+	   the first row of each host only. */
+	function sortServices(rows) {
+		return rows.map(function(row, i) { return {row: row, i: i}; }).sort(function(a, b) {
+			var host = String(a.row.host_name).localeCompare(String(b.row.host_name));
 
-	function renderServices(state) {
-		var filter = state || 'any';
-		$('#npc-content').html(
-			'<div id="npc-filter" style="margin-bottom:5px;">' +
-			'<form id="npc-svc-filter">' +
-			'<label for="npc-svc-state">' + escHtml('State:') + '</label> ' +
-			'<select id="npc-svc-state" name="state">' +
-			'<option value="any"' + (filter === 'any' ? ' selected' : '') + '>Any</option>' +
-			'<option value="ok"' + (filter === 'ok' ? ' selected' : '') + '>Ok</option>' +
-			'<option value="warning"' + (filter === 'warning' ? ' selected' : '') + '>Warning</option>' +
-			'<option value="critical"' + (filter === 'critical' ? ' selected' : '') + '>Critical</option>' +
-			'<option value="unknown"' + (filter === 'unknown' ? ' selected' : '') + '>Unknown</option>' +
-			'<option value="not_ok"' + (filter === 'not_ok' ? ' selected' : '') + '>Problems</option>' +
-			'</select> ' +
-			'<input type="submit" value="Go" class="ui-button">' +
-			'</form></div>' +
-			'<div id="npc-svc-table"></div>'
-		);
-
-		$('#npc-svc-filter').on('submit', function(e) {
-			e.preventDefault();
-			loadServiceTable($('#npc-svc-state').val());
-		});
-
-		loadServiceTable(filter);
+			return host !== 0 ? host : (String(a.row.service_description).localeCompare(String(b.row.service_description)) || a.i - b.i);
+		}).map(function(item) { return item.row; });
 	}
 
 	function loadServiceTable(filter) {
-		npcGet({module: 'services', action: 'getServices', p_state: filter}, function(data) {
-			var rows = rowsOf(data);
-			var html = buildTable('svc-grid', 'Services', [
-				{label: 'Host', field: 'host_name'},
-				{label: 'Service', field: 'service_description', render: function(v, row) {
-					return '<a href="#" class="npc-svc-link" data-id="' + escAttr(row.service_object_id) + '">' + escHtml(v) + '</a>';
-				}},
-				{label: 'State', field: 'current_state', render: function(v) { return stateLabel(v, svcStateMap, svcStateClass); }},
-				{label: 'Output', field: 'output'},
-				{label: 'Last Check', field: 'last_check'},
-				{label: 'Actions', field: 'service_object_id', render: function(v, row) {
-					return '<a href="#" class="npc-svc-cmd-link" data-host="' + escAttr(row.host_name) +
-						'" data-svc="' + escAttr(row.service_description) + '" title="Commands">&#9881;</a>';
-				}}
-			], rows);
-			$('#npc-svc-table').html(html);
+		npcGet({module: 'services', action: 'getServices', p_state: filter, limit: 1000}, function(data) {
+			var rows = sortServices(rowsOf(data));
+			var body = '';
+			var last = null;
+
+			rows.forEach(function(row, i) {
+				var first = row.host_name !== last;
+
+				last = row.host_name;
+				body += '<tr class="selectable tableRow ' + (i % 2 === 0 ? 'odd' : 'even') + (first ? ' npc-host-first' : '') + '">' +
+					'<td>' + (first ? escHtml(row.host_name) : '') + '</td>' +
+					'<td><a href="#" class="npc-svc-link" data-id="' + escAttr(row.service_object_id) + '">' + escHtml(row.service_description) + '</a>' +
+					commandLink('npc-svc-cmd-link', row.host_name, row.service_description) + '</td>' +
+					statusCell(row.current_state, svcStateMap, svcStateClass) +
+					'<td>' + escHtml(checkTime(row.last_check)) + '</td>' +
+					'<td>' + escHtml(formatDuration(row.state_duration)) + '</td>' +
+					'<td>' + attempt(row) + '</td>' +
+					'<td>' + escHtml(row.output) + '</td>' +
+					'<td>' + graphLink(row) + '</td></tr>';
+			});
+
+			$('#npc-svc-table').html(statusTable('svc-grid', ['Host', 'Service', 'Status', 'Last Check', 'Duration', 'Attempt', 'Status Information', 'Graph'], body));
+			shownCount(data, rows);
 
 			$('#npc-svc-table').off('click', '.npc-svc-link').on('click', '.npc-svc-link', function(e) {
 				e.preventDefault();
@@ -348,7 +509,7 @@ var npc = (function($) {
 			});
 		});
 
-		startAutoRefresh('services', function() { loadServiceTable(filter); }, null, 'services/getServices');
+		startAutoRefresh('services', function() { loadTotals(); loadServiceTable(filter); }, null, 'services/getServices');
 	}
 
 	/* --- comments tab --- */
@@ -570,48 +731,122 @@ var npc = (function($) {
 		return 'plain';
 	}
 
-	/* Completes the serialized dialog form with the values the command needs.
-	   A downtime starts now, is fixed, and is not triggered by another one. */
-	function buildCommandParams(form, now) {
-		var params = {};
-		var kind   = commandKind(form.p_command);
+	/* A time for an input of type datetime-local, in the browser's time zone. */
+	function localInputTime(seconds) {
+		var d = new Date(seconds * 1000);
 
-		Object.keys(form).forEach(function(name) {
-			if (name !== 'duration_minutes' && !/^p_(sticky|notify|persistent)$/.test(name)) {
-				params[name] = form[name];
-			}
-		});
-
-		if (kind === 'ack') {
-			params.p_sticky     = form.p_sticky ? 1 : 0;
-			params.p_notify     = form.p_notify ? 1 : 0;
-			params.p_persistent = form.p_persistent ? 1 : 0;
-		} else if (kind === 'comment') {
-			params.p_persistent = form.p_persistent ? 1 : 0;
-		} else if (kind === 'downtime') {
-			var minutes = Number.parseInt(form.duration_minutes, 10);
-			var seconds = (minutes > 0 ? minutes : 60) * 60;
-
-			params.p_start_time = now;
-			params.p_end_time   = now + seconds;
-			params.p_fixed      = 1;
-			params.p_trigger_id = 0;
-			params.p_duration   = seconds;
-		} else if (kind === 'check') {
-			params.p_check_time = now;
+		function pad(n) {
+			return (n < 10 ? '0' : '') + n;
 		}
 
-		return params;
+		return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 	}
 
-	function commandOptionRows() {
-		return '<tr class="npc-opt" data-kinds="ack"><td>Options:</td>' +
-			'<td><label><input type="checkbox" name="p_sticky" value="1" checked> Sticky</label> ' +
-			'<label><input type="checkbox" name="p_notify" value="1" checked> Notify</label></td></tr>' +
-			'<tr class="npc-opt" data-kinds="ack comment"><td>Persistent:</td>' +
-			'<td><input type="checkbox" name="p_persistent" value="1"></td></tr>' +
-			'<tr class="npc-opt" data-kinds="downtime"><td><label>Minutes:</label></td>' +
-			'<td><input type="number" name="duration_minutes" value="60" min="1" style="width:80px;"></td></tr>';
+	/* Seconds since the epoch of a datetime-local value, NaN when it is not one. */
+	function parseInputTime(value) {
+		if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(String(value || ''))) {
+			return NaN;
+		}
+
+		return Math.floor(new Date(value).getTime() / 1000);
+	}
+
+	/* Turns the dialog form into the parameters of the command, or names what
+	   is missing or wrong: {params: {...}} or {error: '...'}. The server checks
+	   the same again. */
+	function buildCommandParams(form, now) {
+		var cmd    = form.p_command;
+		var kind   = commandKind(cmd);
+		var params = {module: form.module, action: form.action, p_command: cmd, p_host_name: form.p_host_name};
+
+		if (form.p_service_description !== undefined) {
+			params.p_service_description = form.p_service_description;
+		}
+
+		if (kind === 'ack' || kind === 'comment' || kind === 'downtime') {
+			if (!String(form.p_author || '').trim()) {
+				return {error: t('Enter an author.')};
+			}
+
+			if (!String(form.p_comment || '').trim()) {
+				return {error: t('Enter a comment.')};
+			}
+
+			params.p_author  = form.p_author;
+			params.p_comment = form.p_comment;
+		}
+
+		if (kind === 'ack') {
+			params.p_sticky     = form.ack_sticky ? 1 : 0;
+			params.p_notify     = form.ack_notify ? 1 : 0;
+			params.p_persistent = form.ack_persistent ? 1 : 0;
+		} else if (kind === 'comment') {
+			params.p_persistent = form.comment_persistent ? 1 : 0;
+		} else if (kind === 'downtime') {
+			var start = parseInputTime(form.start_time);
+			var end   = parseInputTime(form.end_time);
+			var fixed = form.fixed === '0' ? 0 : 1;
+
+			if (isNaN(start) || isNaN(end)) {
+				return {error: t('Enter a valid start and end time.')};
+			}
+
+			if (end <= start) {
+				return {error: t('The end time must be after the start time.')};
+			}
+
+			var duration = fixed ? end - start :
+				(Number.parseInt(form.duration_hours, 10) || 0) * 3600 + (Number.parseInt(form.duration_minutes, 10) || 0) * 60;
+
+			if (duration <= 0) {
+				return {error: t('A flexible downtime needs a duration.')};
+			}
+
+			params.p_start_time = start;
+			params.p_end_time   = end;
+			params.p_fixed      = fixed;
+			params.p_trigger_id = 0;
+			params.p_duration   = duration;
+		} else if (kind === 'check') {
+			var when = form.check_time ? parseInputTime(form.check_time) : now;
+
+			if (isNaN(when)) {
+				return {error: t('Enter a valid check time.')};
+			}
+
+			if (form.force_check) {
+				params.p_command = cmd.replace(/^SCHEDULE_/, 'SCHEDULE_FORCED_');
+			}
+
+			params.p_check_time = when;
+		}
+
+		return {params: params};
+	}
+
+	function checkbox(name, label, checked) {
+		return '<label><input type="checkbox" name="' + name + '" value="1"' + (checked ? ' checked' : '') + '> ' + escHtml(t(label)) + '</label> ';
+	}
+
+	function optionRow(kinds, label, field, forId) {
+		return '<tr class="npc-opt" data-kinds="' + kinds + '"><td>' +
+			(forId ? '<label for="' + forId + '">' + escHtml(t(label)) + '</label>' : escHtml(t(label))) +
+			'</td><td>' + field + '</td></tr>';
+	}
+
+	function commandOptionRows(prefix, now) {
+		return optionRow('ack comment downtime', 'Author:', '<input type="text" id="' + prefix + '-author" name="p_author" value="' + escAttr(cfg.userName) + '" maxlength="255" style="width:250px;">', prefix + '-author') +
+			optionRow('ack comment downtime', 'Comment:', '<textarea id="' + prefix + '-comment" name="p_comment" rows="3" maxlength="1024" style="width:250px;"></textarea>', prefix + '-comment') +
+			optionRow('ack', 'Options:', checkbox('ack_sticky', 'Sticky', true) + checkbox('ack_notify', 'Send Notification', true) + checkbox('ack_persistent', 'Persistent Comment', false)) +
+			optionRow('comment', 'Options:', checkbox('comment_persistent', 'Persistent', true)) +
+			optionRow('downtime', 'Start Time:', '<input type="datetime-local" id="' + prefix + '-start" name="start_time" value="' + localInputTime(now) + '">', prefix + '-start') +
+			optionRow('downtime', 'End Time:', '<input type="datetime-local" id="' + prefix + '-end" name="end_time" value="' + localInputTime(now + 7200) + '">', prefix + '-end') +
+			optionRow('downtime', 'Type:', '<select id="' + prefix + '-fixed" name="fixed"><option value="1">' + escHtml(t('Fixed')) + '</option>' +
+				'<option value="0">' + escHtml(t('Flexible')) + '</option></select>', prefix + '-fixed') +
+			optionRow('downtime', 'Flexible Duration:', '<input type="number" name="duration_hours" value="2" min="0" style="width:60px;" aria-label="' + escAttr(t('Hours')) + '"> ' +
+				escHtml(t('Hours')) + ' <input type="number" name="duration_minutes" value="0" min="0" max="59" style="width:60px;" aria-label="' + escAttr(t('Minutes')) + '"> ' + escHtml(t('Minutes'))) +
+			optionRow('check', 'Check Time:', '<input type="datetime-local" id="' + prefix + '-check" name="check_time" value="' + localInputTime(now) + '">', prefix + '-check') +
+			optionRow('check', 'Options:', checkbox('force_check', 'Force Check', true));
 	}
 
 	function showCommandOptions($form) {
@@ -630,105 +865,123 @@ var npc = (function($) {
 		showCommandOptions($form);
 	}
 
-	function submitCommand($form) {
+	/* Sends the command. The dialog stays open with the reason when the
+	   values are incomplete or Nagios refused them, and closes on success. */
+	function submitCommand($form, done) {
 		var formData = {};
+		var $error   = $form.find('.npc-cmd-error');
 
 		$form.serializeArray().forEach(function(item) {
 			formData[item.name] = item.value;
 		});
 
-		npcPost(buildCommandParams(formData, Math.floor(Date.now() / 1000)), function(resp) {
-			if (resp && !resp.success) {
-				alert(resp.msg || 'Command failed');
+		var built = buildCommandParams(formData, Math.floor(Date.now() / 1000));
+
+		if (built.error) {
+			$error.html(escHtml(built.error));
+			return;
+		}
+
+		function refused(resp) {
+			$error.html(escHtml((resp && resp.msg) || t('The command failed.')));
+		}
+
+		npcPost(built.params, function(resp) {
+			if (resp && resp.success) {
+				done();
+			} else {
+				refused(resp);
 			}
+		}, refused);
+	}
+
+	function showCommandDialog(formId, title, options, fields) {
+		var now  = Math.floor(Date.now() / 1000);
+		var html = '<form id="' + formId + '">' +
+			'<input type="hidden" name="module" value="nagios">' +
+			'<input type="hidden" name="action" value="command">' +
+			'<div class="npc-cmd-error" role="alert"></div>' +
+			'<table class="cactiTable" style="width:100%;">' +
+			'<tr><td><label for="' + formId + '-command">' + escHtml(t('Command:')) + '</label></td>' +
+			'<td><select id="' + formId + '-command" name="p_command">';
+
+		options.forEach(function(option) {
+			html += '<option value="' + option[0] + '">' + escHtml(t(option[1])) + '</option>';
 		});
+
+		html += '</select></td></tr>' + fields + commandOptionRows(formId, now) + '</table></form>';
+
+		var buttons = {};
+
+		buttons[t('Submit')] = function() {
+			var dialog = this;
+
+			submitCommand($('#' + formId), function() {
+				$(dialog).dialog('close');
+				route(currentTab);
+			});
+		};
+
+		buttons[t('Cancel')] = function() {
+			$(this).dialog('close');
+		};
+
+		var $dlg = $('<div title="' + escAttr(title) + '">' + html + '</div>');
+		$dlg.dialog({
+			width: 520,
+			modal: true,
+			buttons: buttons,
+			close: function() { $(this).remove(); }
+		});
+
+		bindCommandOptions($dlg.find('form'));
+	}
+
+	function readonlyRow(label, name, value) {
+		return '<tr><td>' + escHtml(t(label)) + '</td>' +
+			'<td><input type="text" name="' + name + '" value="' + escAttr(value) + '" readonly class="ui-state-disabled" style="width:250px;"></td></tr>';
 	}
 
 	function showHostCommandDialog(hostName) {
-		var html = '<form id="npc-host-cmd-form">' +
-			'<input type="hidden" name="module" value="nagios">' +
-			'<input type="hidden" name="action" value="command">' +
-			'<table class="cactiTable" style="width:100%;">' +
-			'<tr><td><label for="npc-hcmd">Command:</label></td>' +
-			'<td><select id="npc-hcmd" name="p_command">' +
-			'<option value="ACKNOWLEDGE_HOST_PROBLEM">Acknowledge Problem</option>' +
-			'<option value="ADD_HOST_COMMENT">Add Comment</option>' +
-			'<option value="SCHEDULE_HOST_DOWNTIME">Schedule Downtime</option>' +
-			'<option value="SCHEDULE_HOST_CHECK">Schedule Check</option>' +
-			'<option value="ENABLE_HOST_NOTIFICATIONS">Enable Notifications</option>' +
-			'<option value="DISABLE_HOST_NOTIFICATIONS">Disable Notifications</option>' +
-			'</select></td></tr>' +
-			'<tr><td><label>Host:</label></td>' +
-			'<td><input type="text" name="p_host_name" value="' + escAttr(hostName) + '" readonly class="ui-state-disabled" style="width:250px;"></td></tr>' +
-			'<tr><td><label for="npc-hcmd-author">Author:</label></td>' +
-			'<td><input type="text" id="npc-hcmd-author" name="p_author" value="' + escAttr(cfg.userName) + '" style="width:250px;"></td></tr>' +
-			'<tr><td><label for="npc-hcmd-comment">Comment:</label></td>' +
-			'<td><textarea id="npc-hcmd-comment" name="p_comment" rows="3" style="width:250px;"></textarea></td></tr>' +
-			commandOptionRows() +
-			'</table></form>';
-
-		var $dlg = $('<div title="Host Command: ' + escAttr(hostName) + '">' + html + '</div>');
-		$dlg.dialog({
-			width: 500,
-			modal: true,
-			buttons: {
-				'Submit': function() {
-					submitCommand($('#npc-host-cmd-form'));
-					$(this).dialog('close');
-				},
-				'Cancel': function() { $(this).dialog('close'); }
-			},
-			close: function() { $(this).remove(); }
-		});
-
-		bindCommandOptions($dlg.find('form'));
+		showCommandDialog('npc-host-cmd-form', t('Host Command:') + ' ' + hostName, [
+			['ACKNOWLEDGE_HOST_PROBLEM', 'Acknowledge Problem'],
+			['ADD_HOST_COMMENT', 'Add Comment'],
+			['SCHEDULE_HOST_DOWNTIME', 'Schedule Downtime'],
+			['SCHEDULE_HOST_CHECK', 'Schedule Check'],
+			['ENABLE_HOST_NOTIFICATIONS', 'Enable Notifications'],
+			['DISABLE_HOST_NOTIFICATIONS', 'Disable Notifications']
+		], readonlyRow('Host:', 'p_host_name', hostName));
 	}
 
 	function showServiceCommandDialog(hostName, svcDesc) {
-		var html = '<form id="npc-svc-cmd-form">' +
-			'<input type="hidden" name="module" value="nagios">' +
-			'<input type="hidden" name="action" value="command">' +
-			'<table class="cactiTable" style="width:100%;">' +
-			'<tr><td><label for="npc-scmd">Command:</label></td>' +
-			'<td><select id="npc-scmd" name="p_command">' +
-			'<option value="ACKNOWLEDGE_SVC_PROBLEM">Acknowledge Problem</option>' +
-			'<option value="ADD_SVC_COMMENT">Add Comment</option>' +
-			'<option value="SCHEDULE_SVC_DOWNTIME">Schedule Downtime</option>' +
-			'<option value="SCHEDULE_SVC_CHECK">Schedule Check</option>' +
-			'<option value="ENABLE_SVC_NOTIFICATIONS">Enable Notifications</option>' +
-			'<option value="DISABLE_SVC_NOTIFICATIONS">Disable Notifications</option>' +
-			'</select></td></tr>' +
-			'<tr><td><label>Host:</label></td>' +
-			'<td><input type="text" name="p_host_name" value="' + escAttr(hostName) + '" readonly class="ui-state-disabled" style="width:250px;"></td></tr>' +
-			'<tr><td><label>Service:</label></td>' +
-			'<td><input type="text" name="p_service_description" value="' + escAttr(svcDesc) + '" readonly class="ui-state-disabled" style="width:250px;"></td></tr>' +
-			'<tr><td><label for="npc-scmd-author">Author:</label></td>' +
-			'<td><input type="text" id="npc-scmd-author" name="p_author" value="' + escAttr(cfg.userName) + '" style="width:250px;"></td></tr>' +
-			'<tr><td><label for="npc-scmd-comment">Comment:</label></td>' +
-			'<td><textarea id="npc-scmd-comment" name="p_comment" rows="3" style="width:250px;"></textarea></td></tr>' +
-			commandOptionRows() +
-			'</table></form>';
-
-		var $dlg = $('<div title="Service Command: ' + escAttr(svcDesc) + '">' + html + '</div>');
-		$dlg.dialog({
-			width: 500,
-			modal: true,
-			buttons: {
-				'Submit': function() {
-					submitCommand($('#npc-svc-cmd-form'));
-					$(this).dialog('close');
-				},
-				'Cancel': function() { $(this).dialog('close'); }
-			},
-			close: function() { $(this).remove(); }
-		});
-
-		bindCommandOptions($dlg.find('form'));
+		showCommandDialog('npc-svc-cmd-form', t('Service Command:') + ' ' + svcDesc, [
+			['ACKNOWLEDGE_SVC_PROBLEM', 'Acknowledge Problem'],
+			['ADD_SVC_COMMENT', 'Add Comment'],
+			['SCHEDULE_SVC_DOWNTIME', 'Schedule Downtime'],
+			['SCHEDULE_SVC_CHECK', 'Schedule Check'],
+			['ENABLE_SVC_NOTIFICATIONS', 'Enable Notifications'],
+			['DISABLE_SVC_NOTIFICATIONS', 'Disable Notifications']
+		], readonlyRow('Host:', 'p_host_name', hostName) + readonlyRow('Service:', 'p_service_description', svcDesc));
 	}
 
 	/* --- tab routing --- */
 
-	function route(tab) {
+	/* Marks the NPC tab of the view shown, which a totals link can change.
+	   Only the links of the NPC tabs carry module=layout. */
+	function markTab(tab) {
+		$('.tabs a[href*="module=layout"]').each(function() {
+			var match = /[?&]tab=([a-z]+)/.exec(String($(this).attr('href') || ''));
+
+			$(this).toggleClass('selected', match !== null && match[1] === tab);
+		});
+	}
+
+	function route(tab, state) {
+		if (tab !== currentTab) {
+			markTab(tab);
+		}
+
+		currentTab = tab;
 		viewVersion++;
 		Object.keys(requests).forEach(function(key) { requests[key].abort(); });
 		requests = {};
@@ -740,10 +993,10 @@ var npc = (function($) {
 
 		switch (tab) {
 			case 'hosts':
-				renderHosts();
+				renderHosts(state);
 				break;
 			case 'services':
-				renderServices();
+				renderServices(state);
 				break;
 			case 'comments':
 				renderComments();
@@ -756,6 +1009,9 @@ var npc = (function($) {
 				break;
 			case 'process':
 				renderProcessInfo();
+				break;
+			case 'import':
+				/* drawn by the server */
 				break;
 			default:
 				renderDashboard();
@@ -780,6 +1036,10 @@ var npc = (function($) {
 		escAttr: escAttr,
 		commandKind: commandKind,
 		buildCommandParams: buildCommandParams,
+		formatDuration: formatDuration,
+		sortServices: sortServices,
+		parseInputTime: parseInputTime,
+		localInputTime: localInputTime,
 		showServiceDetail: showServiceDetail
 	};
 

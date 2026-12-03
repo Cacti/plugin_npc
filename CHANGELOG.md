@@ -5,6 +5,22 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* feature: Add an Import tab that lists the Nagios hosts not in Cacti and, after a
+  confirmation, maps them to the device with their address or adds them as devices
+* issue: Add imported devices through Cacti's device API instead of running
+  cli/add_device.php
+* feature: Show the Hosts and Services tabs in the Nagios status layout: last update
+  and refresh interval, Host and Service Status Totals, coloured and labelled status,
+  duration, attempt, a link to the mapped graph and a Problems only filter
+* issue: Make the Acknowledge, Add Comment, Schedule Downtime and Schedule Check
+  commands of the command dialog send the values Nagios needs, show why a command was
+  refused, and offer the commands only to users who may send them
+* issue: Validate the type and content of every Nagios command argument before the
+  command is sent
+* feature: Read the Nagios status and send commands through Livestatus (Unix socket
+  or host:port) for Nagios 4 and Naemon; a new Data Source setting selects Livestatus
+  or the NDOUtils tables, which stay the default
+* dev: Run the end-to-end tests against Naemon with Livestatus in Docker, locally and in CI
 * issue: Remove the unused Cacti 0.8 graph header (top_graph_header.php); upgrades
   delete it from existing installs
 * issue: Bind the plugin version and the user settings values in the NPC settings

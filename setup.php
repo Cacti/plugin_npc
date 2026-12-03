@@ -2,6 +2,7 @@
 /* $Id: setup.php 213 2009-06-19 12:28:18Z divagater $ */
 
 require_once(__DIR__ . '/includes/database.php');
+require_once(__DIR__ . '/includes/livestatus.php');
 /*
  +-------------------------------------------------------------------------+
  | Nagios Plugin for Cacti                                                 |
@@ -393,14 +394,42 @@ function npc_config_settings() {
 					'friendly_name' => __('General Settings', 'npc'),
 					'method' => 'spacer',
 				),
+				'npc_backend' => array(
+					'friendly_name' => __('Data Source', 'npc'),
+					'description' => __('Where NPC reads the Nagios status from. Livestatus asks a running Nagios 4 or Naemon directly. The NDOUtils tables are the legacy source that NDOUtils fills in the Cacti database.', 'npc'),
+					'method' => 'drop_array',
+					'default' => 'ndo',
+					'array' => array(
+						'ndo'        => __('NDOUtils tables (legacy)', 'npc'),
+						'livestatus' => __('Livestatus', 'npc'),
+					),
+				),
+				'npc_livestatus_address' => array(
+					'friendly_name' => __('Livestatus Address', 'npc'),
+					'description' => __('The Livestatus Unix socket, for example /var/cache/naemon/live, or host:port of a Livestatus TCP listener, for example 192.0.2.10:6557 or [2001:db8::10]:6557.', 'npc'),
+					'method' => 'textbox',
+					'max_length' => 255,
+					'filter' => FILTER_CALLBACK,
+					'options' => array('options' => 'npc_livestatus_validate_address'),
+				),
+				'npc_livestatus_timeout' => array(
+					'friendly_name' => __('Livestatus Timeout', 'npc'),
+					'description' => __('Seconds to wait for Livestatus to connect and answer, from 1 to 60.', 'npc'),
+					'method' => 'textbox',
+					'default' => '10',
+					'max_length' => 2,
+					'size' => 5,
+					'filter' => FILTER_CALLBACK,
+					'options' => array('options' => 'npc_livestatus_validate_timeout'),
+				),
 				'npc_nagios_commands' => array(
 					'friendly_name' => __('Remote Commands', 'npc'),
-					'description' => __('Allow commands to be written to the Nagios command file.', 'npc'),
+					'description' => __('Allow commands to be sent to Nagios: through the Nagios command file for the NDOUtils data source, through Livestatus for the Livestatus data source.', 'npc'),
 					'method' => 'checkbox',
 				),
 				'npc_nagios_cmd_path' => array(
 					'friendly_name' => __('Nagios Command File Path', 'npc'),
-					'description' => __('The path to the Nagios command file (nagios.cmd).', 'npc'),
+					'description' => __('The path to the Nagios command file (nagios.cmd). Used with the NDOUtils data source only.', 'npc'),
 					'method' => 'textbox',
 					'max_length' => 255,
 				),

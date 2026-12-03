@@ -212,7 +212,28 @@ jobs:
         sudo find ${{ github.workspace }}/cacti/log -type d -exec chmod 775 {} \;
         sudo find ${{ github.workspace }}/cacti/log -type f -exec chmod 664 {} \;
 
+    # tests/E2E/LivestatusServerTest.php drives a real Naemon through
+    # Livestatus. The image pins its base by digest and the Naemon packages by
+    # version and signing key; see tests/naemon/Dockerfile.
+    - name: Build the Naemon test image
+      run: docker build -t npc-naemon-test ${{ github.workspace }}/cacti/plugins/npc/tests/naemon
+
+    - name: Start Naemon with Livestatus
+      run: |
+        docker run -d --name npc-naemon -p 127.0.0.1:6557:6557 npc-naemon-test
+
+        for i in $(seq 1 60); do
+          status=$(docker inspect -f '{{.State.Health.Status}}' npc-naemon)
+          [ "$status" = healthy ] && exit 0
+          sleep 2
+        done
+
+        docker logs npc-naemon
+        exit 1
+
     - name: Run Pest Unit Tests
+      env:
+        NPC_TEST_LIVESTATUS: 127.0.0.1:6557
       run: |
         cd ${{ github.workspace }}/cacti
         "$CACTI_PEST_BIN" --configuration=plugins/npc/phpunit.xml \
@@ -289,6 +310,10 @@ jobs:
           cat log/cacti.log
           exit 1
         fi
+
+    - name: Stop Naemon
+      if: always()
+      run: docker rm -f npc-naemon || true
 
     - name: View Cacti Logs
       if: always()

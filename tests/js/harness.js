@@ -59,6 +59,15 @@ function load(options) {
 				((opts.elements || {})[sel] || []).forEach((element, index) => fn.call(element, index, element));
 				return obj;
 			},
+			attr(name) {
+				return target && target.__attrs ? target.__attrs[name] : undefined;
+			},
+			toggleClass(name, on) {
+				if (target && typeof target === 'object') {
+					target.__classes = Object.assign({}, target.__classes, {[name]: on});
+				}
+				return obj;
+			},
 			toggle(show) {
 				if (target && typeof target === 'object') {
 					target.__shown = show;
@@ -71,6 +80,9 @@ function load(options) {
 			dialog(settings) {
 				if (typeof settings === 'object') {
 					env.dialogs.push({markup: target, settings});
+				} else if (target && typeof target.dialog === 'function') {
+					/* $(this).dialog('close') inside a button handler */
+					target.dialog(settings);
 				}
 				return obj;
 			},
@@ -107,7 +119,11 @@ function load(options) {
 
 	jq.post = function(url, params, callback) {
 		env.requests.push({method: 'POST', params});
+		if (opts.postFailure) {
+			return {fail(fn) { fn(opts.postFailure); return this; }};
+		}
 		callback(opts.postResponse || {success: true});
+		return {fail() { return this; }};
 	};
 
 	/* js/npc.js reads these as globals when it is evaluated. Each load gets a

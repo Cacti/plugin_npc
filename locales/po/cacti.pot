@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-10-23 22:20-0600\n"
+"POT-Creation-Date: 2026-12-03 02:04+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -21,7 +21,7 @@ msgstr ""
 msgid "You do not have permission to create data input methods."
 msgstr ""
 
-#: controllers/cacti.php setup.php
+#: controllers/cacti.php controllers/import.php setup.php
 msgid "None"
 msgstr ""
 
@@ -40,6 +40,82 @@ msgstr ""
 
 #: controllers/hosts.php controllers/services.php
 msgid "N/A"
+msgstr ""
+
+#: controllers/import.php
+msgid "Import Nagios Hosts"
+msgstr ""
+
+#: controllers/import.php
+msgid "Every Nagios host is mapped to a Cacti device."
+msgstr ""
+
+#: controllers/import.php
+msgid "Select all"
+msgstr ""
+
+#: controllers/import.php
+msgid "Address"
+msgstr ""
+
+#: controllers/import.php
+msgid "Alias"
+msgstr ""
+
+#: controllers/import.php controllers/layout.php
+msgid "Host"
+msgstr ""
+
+#: controllers/import.php
+msgid "Device Template for new devices:"
+msgstr ""
+
+#: controllers/import.php
+msgid "Continue"
+msgstr ""
+
+#: controllers/import.php
+msgid "Select at least one Nagios host and a valid Device Template."
+msgstr ""
+
+#: controllers/import.php
+#, php-format
+msgid "Click Continue to import these Nagios hosts. New devices use the Device Template %s."
+msgstr ""
+
+#: controllers/import.php controllers/layout.php
+msgid "Import"
+msgstr ""
+
+#: controllers/import.php
+msgid "Left out: the address matches more than one Cacti device"
+msgstr ""
+
+#: controllers/import.php
+#, php-format
+msgid "Mapped to the existing device %s"
+msgstr ""
+
+#: controllers/import.php
+msgid "A new device is added"
+msgstr ""
+
+#: controllers/import.php controllers/layout.php
+msgid "Cancel"
+msgstr ""
+
+#: controllers/import.php
+#, php-format
+msgid "%s: added as Cacti device %s"
+msgstr ""
+
+#: controllers/import.php
+#, php-format
+msgid "%s: mapped to Cacti device %s"
+msgstr ""
+
+#: controllers/import.php controllers/sync.php
+msgid "You do not have permission to add devices"
 msgstr ""
 
 #: controllers/layout.php
@@ -70,16 +146,266 @@ msgstr ""
 msgid "Process Info"
 msgstr ""
 
+#: controllers/layout.php
+msgid "Up"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Down"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Unreachable"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Pending"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Ok"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Warning"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Critical"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Unknown"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Host Status Details For All Hosts"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Service Status Details For All Hosts"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Host Status Totals"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Service Status Totals"
+msgstr ""
+
+#: controllers/layout.php
+msgid "All Problems"
+msgstr ""
+
+#: controllers/layout.php
+msgid "All Types"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Last Updated:"
+msgstr ""
+
+#: controllers/layout.php
+#, php-format
+msgid "Updated every %s seconds"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Problems only"
+msgstr ""
+
+#: controllers/layout.php
+#, php-format
+msgid "Showing %s of %s"
+msgstr ""
+
+#: controllers/layout.php
+msgid "No records found."
+msgstr ""
+
+#: controllers/layout.php
+msgid "Service"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Status"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Last Check"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Duration"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Attempt"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Status Information"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Graph"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Commands"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Command:"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Host:"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Service:"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Author:"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Comment:"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Options:"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Sticky"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Send Notification"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Persistent Comment"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Persistent"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Start Time:"
+msgstr ""
+
+#: controllers/layout.php
+msgid "End Time:"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Type:"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Fixed"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Flexible"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Flexible Duration:"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Hours"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Minutes"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Check Time:"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Force Check"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Acknowledge Problem"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Add Comment"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Schedule Downtime"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Schedule Check"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Enable Notifications"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Disable Notifications"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Host Command:"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Service Command:"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Submit"
+msgstr ""
+
+#: controllers/layout.php
+msgid "Enter an author."
+msgstr ""
+
+#: controllers/layout.php
+msgid "Enter a comment."
+msgstr ""
+
+#: controllers/layout.php
+msgid "Enter a valid start and end time."
+msgstr ""
+
+#: controllers/layout.php nagioscmd.php
+msgid "The end time must be after the start time."
+msgstr ""
+
+#: controllers/layout.php nagioscmd.php
+msgid "A flexible downtime needs a duration."
+msgstr ""
+
+#: controllers/layout.php
+msgid "Enter a valid check time."
+msgstr ""
+
+#: controllers/layout.php
+msgid "The command failed."
+msgstr ""
+
 #: controllers/nagios.php
 msgid "You do not have permission to execute this command."
 msgstr ""
 
 #: controllers/nagios.php
 msgid "Remote Commands must be enabled under console->Settings->NPC"
-msgstr ""
-
-#: controllers/nagios.php
-msgid "The Nagios Command File Path must be set under console->Settings->NPC"
 msgstr ""
 
 #: controllers/nagios.php
@@ -102,6 +428,75 @@ msgstr ""
 msgid "Host Groups"
 msgstr ""
 
+#: controllers/sync.php
+msgid "The host already exists and is mapped"
+msgstr ""
+
+#: controllers/sync.php
+msgid "The address matches more than one Cacti device"
+msgstr ""
+
+#: controllers/sync.php
+#, php-format
+msgid "The host already existed in Cacti with device ID: %s"
+msgstr ""
+
+#: controllers/sync.php
+msgid "Invalid import parameters"
+msgstr ""
+
+#: controllers/sync.php
+msgid "A failure occurred during import."
+msgstr ""
+
+#: controllers/sync.php
+#, php-format
+msgid "Success - new device-id: (%s)"
+msgstr ""
+
+#: includes/backend.php
+msgid "The Nagios Command File Path must be set under console->Settings->NPC"
+msgstr ""
+
+#: includes/backend.php
+msgid "The Livestatus address must be set under console->Settings->NPC"
+msgstr ""
+
+#: nagioscmd.php
+#, php-format
+msgid "%s is not a valid command."
+msgstr ""
+
+#: nagioscmd.php
+#, php-format
+msgid "Command %s is not yet implemented."
+msgstr ""
+
+#: nagioscmd.php
+#, php-format
+msgid "Missing required parameter: %s"
+msgstr ""
+
+#: nagioscmd.php
+#, php-format
+msgid "%s is not valid."
+msgstr ""
+
+#: nagioscmd.php
+#, php-format
+msgid "%s must be equal to 1 or 0"
+msgstr ""
+
+#: nagioscmd.php
+#, php-format
+msgid "%s must be a whole number from 0 to 2147483647."
+msgstr ""
+
+#: nagioscmd.php
+#, php-format
+msgid "%s contains characters that are not allowed or is too long."
+msgstr ""
+
 #: npc.php
 msgid "Invalid module requested."
 msgstr ""
@@ -116,6 +511,11 @@ msgstr ""
 
 #: npc.php
 msgid "Controller not found."
+msgstr ""
+
+#: npc.php
+#, php-format
+msgid "The Livestatus request failed: %s"
 msgstr ""
 
 #: setup.php
@@ -163,11 +563,43 @@ msgid "General Settings"
 msgstr ""
 
 #: setup.php
+msgid "Data Source"
+msgstr ""
+
+#: setup.php
+msgid "Where NPC reads the Nagios status from. Livestatus asks a running Nagios 4 or Naemon directly. The NDOUtils tables are the legacy source that NDOUtils fills in the Cacti database."
+msgstr ""
+
+#: setup.php
+msgid "NDOUtils tables (legacy)"
+msgstr ""
+
+#: setup.php
+msgid "Livestatus"
+msgstr ""
+
+#: setup.php
+msgid "Livestatus Address"
+msgstr ""
+
+#: setup.php
+msgid "The Livestatus Unix socket, for example /var/cache/naemon/live, or host:port of a Livestatus TCP listener, for example 192.0.2.10:6557 or [2001:db8::10]:6557."
+msgstr ""
+
+#: setup.php
+msgid "Livestatus Timeout"
+msgstr ""
+
+#: setup.php
+msgid "Seconds to wait for Livestatus to connect and answer, from 1 to 60."
+msgstr ""
+
+#: setup.php
 msgid "Remote Commands"
 msgstr ""
 
 #: setup.php
-msgid "Allow commands to be written to the Nagios command file."
+msgid "Allow commands to be sent to Nagios: through the Nagios command file for the NDOUtils data source, through Livestatus for the Livestatus data source."
 msgstr ""
 
 #: setup.php
@@ -175,7 +607,7 @@ msgid "Nagios Command File Path"
 msgstr ""
 
 #: setup.php
-msgid "The path to the Nagios command file (nagios.cmd)."
+msgid "The path to the Nagios command file (nagios.cmd). Used with the NDOUtils data source only."
 msgstr ""
 
 #: setup.php

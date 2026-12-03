@@ -34,7 +34,7 @@ class NpcDowntimeController extends Controller {
      * @return string   json output
      */
     function getDowntime() {
-        return($this->jsonOutput($this->downtimeHistory()));
+        return($this->jsonOutput(npc_backend()->downtime($this)));
     }
 
     /**
@@ -45,7 +45,7 @@ class NpcDowntimeController extends Controller {
      * @return string   json output
      */
     function getHostDowntime() {
-        $results = $this->flattenArray($this->downtimeHistory(null, 'o.objecttype_id = 1'));
+        $results = $this->flattenArray(npc_backend()->downtime($this, 1));
         return($this->jsonOutput($results));
     }
 
@@ -57,7 +57,7 @@ class NpcDowntimeController extends Controller {
      * @return string   json output
      */
     function getServiceDowntime() {
-        $results = $this->flattenArray($this->downtimeHistory(null, 'o.objecttype_id = 2'));
+        $results = $this->flattenArray(npc_backend()->downtime($this, 2));
         return($this->jsonOutput($results));
     }
 
