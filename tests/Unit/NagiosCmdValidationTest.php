@@ -58,6 +58,11 @@ it('builds every command from valid arguments, in definition order', function (s
 
 	expect($nagios->setCommand($cmd, array_reverse($args, true)))->toBeTrue();
 
+	// a ticked Sticky box goes out as Nagios Core's sticky acknowledgement type
+	if (isset($args['sticky']) && $args['sticky'] === '1') {
+		$args['sticky'] = '2';
+	}
+
 	$expected = $cmd . (count($args) ? ';' . implode(';', array_values($args)) : '');
 
 	expect($nagios->getCommand())->toMatch('/^\[\d+\] ' . preg_quote($expected, '/') . '\n$/');
@@ -113,8 +118,27 @@ it('accepts the integers and booleans the controller passes', function () {
 	$nagios = new NagiosCmd();
 
 	expect($nagios->setCommand('ACKNOWLEDGE_HOST_PROBLEM', array('host_name' => 'web1', 'sticky' => 1, 'notify' => 0, 'persistent' => 1, 'author' => 'ann', 'comment' => 'Looking')))->toBeTrue();
-	expect($nagios->getCommand())->toMatch('/ ACKNOWLEDGE_HOST_PROBLEM;web1;1;0;1;ann;Looking\n$/');
+	expect($nagios->getCommand())->toMatch('/ ACKNOWLEDGE_HOST_PROBLEM;web1;2;0;1;ann;Looking\n$/');
 });
+
+it('sends a sticky acknowledgement as type 2, which Nagios Core treats as sticky', function (string $cmd, array $target, string $fields) {
+	$nagios = new NagiosCmd();
+	$args   = $target + array('notify' => '1', 'persistent' => '0', 'author' => 'ann', 'comment' => 'Looking');
+
+	expect($nagios->setCommand($cmd, $args + array('sticky' => '1')))->toBeTrue();
+	expect($nagios->getCommand())->toMatch('/ ' . $cmd . ';' . $fields . ';2;1;0;ann;Looking\n$/');
+
+	/* not sticky stays 0, a normal acknowledgement */
+	expect($nagios->setCommand($cmd, $args + array('sticky' => '0')))->toBeTrue();
+	expect($nagios->getCommand())->toMatch('/ ' . $cmd . ';' . $fields . ';0;1;0;ann;Looking\n$/');
+
+	/* the box is still a 0 or 1: a raw 2 is refused */
+	expect($nagios->setCommand($cmd, $args + array('sticky' => '2')))->toBeFalse();
+	expect($nagios->message)->toBe('sticky must be equal to 1 or 0');
+})->with(array(
+	'host'    => array('ACKNOWLEDGE_HOST_PROBLEM', array('host_name' => 'web1'), 'web1'),
+	'service' => array('ACKNOWLEDGE_SVC_PROBLEM', array('host_name' => 'web1', 'service_description' => 'Disk'), 'web1;Disk'),
+));
 
 it('refuses a downtime that ends before it starts or is flexible without a duration', function (array $override, string $message) {
 	$nagios = new NagiosCmd();

@@ -1729,6 +1729,15 @@ class NagiosCmd {
                 return(false);
             }
 
+            /* The dialog's Sticky box is a 0 or 1, but Nagios Core takes the
+               acknowledgement type there: ACKNOWLEDGEMENT_STICKY is 2 and any
+               other value is a normal acknowledgement (include/common.h lines
+               412-413; base/commands.c line 2569 reads it with atoi(), lines
+               4330 and 4364 apply it). Naemon reads 1 and 2 as sticky. */
+            if ($param === 'sticky' && $value === '1') {
+                $value = '2';
+            }
+
             $values[$param] = $value;
         }
 

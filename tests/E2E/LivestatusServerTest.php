@@ -327,6 +327,11 @@ it('acknowledges a service problem through Livestatus', function () {
 	expect($out)->toBe(array('success' => true));
 	expect(npc_ls_eventually(fn () => npc_ls_naemon('services', array('acknowledged'), array(NpcLql::filter('host_name', '=', 'web1'), NpcLql::filter('description', '=', 'Disk')))[0]['acknowledged'] === 1))->toBeTrue();
 
+	/* the dialog's Sticky box is sent as type 2, which Naemon takes as a
+	   sticky acknowledgement; Naemon also reads 1 as sticky, Nagios Core
+	   does not, so tests/Unit/NagiosCmdValidationTest.php checks the 2 */
+	expect(npc_ls_naemon('services', array('acknowledgement_type'), array(NpcLql::filter('host_name', '=', 'web1'), NpcLql::filter('description', '=', 'Disk')))[0]['acknowledgement_type'])->toBe(2);
+
 	$listed = npc_ls_request('viewer', 'GET', array('module' => 'services', 'action' => 'getServices', 'p_state' => 'warning', 'limit' => '50'));
 
 	expect(npc_ls_items($listed)[0]['problem_has_been_acknowledged'])->toBe(1);
