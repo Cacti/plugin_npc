@@ -15,6 +15,7 @@
 
 beforeAll(function () {
 	npc_test_stub_cacti_includes();
+	require_once dirname(__DIR__, 2) . '/setup.php';
 	require_once dirname(__DIR__, 2) . '/controllers/controller.php';
 	npc_test_load(dirname(__DIR__, 2) . '/controllers/import.php');
 
@@ -192,6 +193,18 @@ it('reports a clean import as information', function () {
 
 	expect($GLOBALS['__test_messages'][0]['level'])->toBe(MESSAGE_LEVEL_INFO);
 	expect($GLOBALS['__test_messages'][0]['message'])->toBe('db1: added as Cacti device 40');
+});
+
+it('escapes the Nagios host name in the import message', function () {
+	$GLOBALS['__test_db_results']['db_fetch_assoc_prepared']['FROM npc_hoststatus'] = array(
+		array('host_object_id' => 11, 'host_name' => '<b>db1</b>', 'address' => '192.0.2.21', 'alias' => ''),
+		array('host_object_id' => 14, 'host_name' => 'twin<i>', 'address' => '192.0.2.99', 'alias' => ''),
+	);
+	$_REQUEST = array('selected_items' => '11,14', 'template_id' => '3', 'cache_id' => '0123456789abcdef');
+
+	(new NpcImportController())->save();
+
+	expect($GLOBALS['__test_messages'][0]['message'])->toBe('&lt;b&gt;db1&lt;/b&gt;: added as Cacti device 40; twin&lt;i&gt;: The address matches more than one Cacti device');
 });
 
 it('imports nothing for a malformed selection or template', function ($request) {

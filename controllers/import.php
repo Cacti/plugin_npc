@@ -204,16 +204,20 @@ class NpcImportController extends Controller {
 		$failed = false;
 		$lines  = array();
 
+		/* The host names come from Nagios. Cacti releases before the plain-text
+		   raise_message() render the message as HTML, so it is escaped here;
+		   html_escape() does not encode an entity twice on later releases. */
 		foreach ($hosts as $host) {
 			$result = $sync->importHost($host['host_object_id'], $host['host_name'], $host['address'], $template, $cache_id);
 			$failed = $failed || !$result['mapped'];
+			$name   = html_escape($host['host_name']);
 
 			if ($result['imported']) {
-				$lines[] = __('%s: added as Cacti device %s', $host['host_name'], $result['id'], 'npc');
+				$lines[] = __('%s: added as Cacti device %s', $name, (int) $result['id'], 'npc');
 			} elseif ($result['mapped']) {
-				$lines[] = __('%s: mapped to Cacti device %s', $host['host_name'], $result['id'], 'npc');
+				$lines[] = __('%s: mapped to Cacti device %s', $name, (int) $result['id'], 'npc');
 			} else {
-				$lines[] = $host['host_name'] . ': ' . $result['message'];
+				$lines[] = $name . ': ' . html_escape($result['message']);
 			}
 		}
 
