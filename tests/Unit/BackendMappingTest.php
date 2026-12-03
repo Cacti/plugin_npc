@@ -1195,3 +1195,30 @@ it('keeps the order of rows that compare equal and compares mixed values without
 
 	expect(npcm_strict(fn () => array_column($backend->hosts($query), 'host_name')))->toBe(array('c', 'b', 'a'));
 });
+
+it('selects the second group of a listing when its id is requested', function () {
+	[$backend] = npcm_backend(
+		array(
+			'hostgroups'    => array(array('a', 'A'), array('b', 'B')),
+			'hosts'         => array(array('h1', array('a', 'b'), 0, 1, '')),
+			'servicegroups' => array(array('x', 'X'), array('y', 'Y')),
+			'services'      => array(array_merge(npcm_service('h1', 'HTTP'), array(array('x', 'y')))),
+		),
+		array(
+			array('name1' => 'a', 'name2' => '', 'object_id' => 31), array('name1' => 'b', 'name2' => '', 'object_id' => 32),
+			array('name1' => 'x', 'name2' => '', 'object_id' => 41), array('name1' => 'y', 'name2' => '', 'object_id' => 42),
+		)
+	);
+
+	$query     = new NpcServicegroupsController();
+	$query->id = '42';
+
+	expect(array_column($backend->servicegroups($query), 'servicegroup_name'))->toBe(array('y'));
+});
+
+it('waits 10 seconds for Livestatus unless told otherwise', function () {
+	$read = fn ($object, $class) => (new ReflectionProperty($class, 'timeout'))->getValue($object);
+
+	expect($read(new NpcLivestatusBackend('/var/cache/naemon/live'), NpcLivestatusBackend::class))->toBe(10);
+	expect($read(new NpcLivestatusClient('/var/cache/naemon/live'), NpcLivestatusClient::class))->toBe(10);
+});

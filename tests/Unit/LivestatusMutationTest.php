@@ -235,3 +235,8 @@ it('prints no warning when the connection is refused, even with errors displayed
 
 	expect($printed)->toBe('');
 });
+
+it('accepts a plain Livestatus name and refuses any other', function () {
+	expect(NpcLql::name('host_name'))->toBe('host_name');
+	expect(fn () => NpcLql::name('host name'))->toThrow(NpcLivestatusException::class);
+});
