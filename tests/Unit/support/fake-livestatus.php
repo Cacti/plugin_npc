@@ -24,6 +24,7 @@
  *   notjson     200 with a body that is not JSON
  *   close       close the connection without reading the request
  *   trickle     a header announcing 100 bytes, then one byte every 50 ms
+ *   raw         the bytes of <dir>/body, exactly as they are, header included
  *
  * It runs until it is terminated.
  */
@@ -104,6 +105,9 @@ while (true) {
 				usleep(50000);
 			}
 
+			break;
+		case 'raw':
+			fwrite($client, (string) file_get_contents($dir . '/body'));
 			break;
 		case 'notjson':
 			fwrite($client, sprintf("200 %11d\n", 8) . 'not json');
