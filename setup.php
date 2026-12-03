@@ -368,7 +368,7 @@ function npc_config_settings() {
 			// Reset stored cookie values.
 			db_execute('DELETE FROM npc_settings');
 
-			db_execute("UPDATE plugin_config SET version = '".$current_npc_version."' where directory='npc'");
+			db_execute_prepared('UPDATE plugin_config SET version = ? WHERE directory = ?', [$current_npc_version, 'npc']);
 		}
 
 		if ($npc_enabled == '1') {
@@ -379,8 +379,8 @@ function npc_config_settings() {
 
 			// Add exitsting users to npc_settings
 			for ($i = 0; $i < count($cUser); $i++) {
-				if (!db_fetch_cell('SELECT user_id FROM npc_settings WHERE user_id = ' . $cUser[$i]['id'])) {
-					db_execute('INSERT INTO npc_settings VALUES('. $cUser[$i]['id'].",'".serialize($npc_default_settings)."')");
+				if (!db_fetch_cell_prepared('SELECT user_id FROM npc_settings WHERE user_id = ?', [$cUser[$i]['id']])) {
+					db_execute_prepared('INSERT INTO npc_settings VALUES(?, ?)', [$cUser[$i]['id'], serialize($npc_default_settings)]);
 				}
 			}
 
