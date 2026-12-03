@@ -448,11 +448,12 @@ it('runs the host import for a user with the devices realm without running reque
 });
 
 it('rejects a host import with unusable parameters', function (array $override, string $message) {
+	/* Not 9301: the import above maps that object to the device it adds. */
 	$response = npc_rs_request('admin', 'POST', array_merge(array(
 		'module'           => 'sync',
 		'action'           => 'import',
 		'p_description'    => 'e2e import',
-		'p_host_object_id' => '9301',
+		'p_host_object_id' => '9302',
 		'p_ip'             => '192.0.2.77',
 		'p_cache_id'       => 'e2e',
 		'p_template_id'    => '1',

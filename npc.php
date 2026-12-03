@@ -106,6 +106,11 @@ if (!file_exists($controller_path)) {
 
 require_once($controller_path);
 
+/* The host import adds devices through Cacti's device API. */
+if ($module === 'sync') {
+	include_once($config['base_path'] . '/lib/api_device.php');
+}
+
 $class = 'Npc' . ucfirst($module) . 'Controller';
 
 if (!class_exists($class)) {
