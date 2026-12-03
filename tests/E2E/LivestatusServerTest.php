@@ -90,7 +90,11 @@ beforeAll(function () {
 	$grants = array(
 		'viewer'    => array($realm('npc.php')),
 		'commander' => array($realm('npc.php'), $realm('npc1.php')),
+		/* 3 is the Devices realm (host.php) of Cacti */
+		'importer'  => array($realm('npc.php'), 3),
 	);
+
+	$state['max_device'] = (int) $db->query('SELECT COALESCE(MAX(id), 0) FROM host')->fetchColumn();
 
 	$password          = bin2hex(random_bytes(8));
 	$state['password'] = $password;
@@ -151,6 +155,18 @@ afterAll(function () {
 				$db->prepare('DELETE FROM settings WHERE name = ?')->execute(array($name));
 			} else {
 				$db->prepare('REPLACE INTO settings (name, value) VALUES (?, ?)')->execute(array($name, $old));
+			}
+		}
+
+		/* The devices the import added, removed the way Cacti removes them */
+		if (isset($state['max_device'])) {
+			$statement = $db->prepare('SELECT id FROM host WHERE id > ?');
+			$statement->execute(array($state['max_device']));
+			$added = $statement->fetchAll(PDO::FETCH_COLUMN);
+
+			if (count($added)) {
+				exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($GLOBALS['config']['base_path'] . '/cli/remove_device.php') .
+					' --id=' . implode(',', array_map('intval', $added)) . ' --confirm --quiet');
 			}
 		}
 
@@ -438,3 +454,76 @@ it('refuses a command with values Nagios would misread and sends nothing', funct
 	'author too long'           => array(array('p_author' => str_repeat('a', 256)), 'author contains characters'),
 	'missing author'            => array(array('p_author' => ''), 'Missing required parameter: author'),
 ));
+
+/** A request to npc.php as the named user that answers with a page. */
+function npc_ls_page_request($user, $method, array $fields) {
+	$state = $GLOBALS['npc_ls'];
+
+	if ($method === 'POST') {
+		$fields['__csrf_magic'] = $state['tokens'][$user];
+	}
+
+	return npc_http($state['server'], $method, 'plugins/npc/npc.php', $fields, $state['jars'][$user], 'livestatus');
+}
+
+it('keeps the Import tab from a user without the Devices realm', function () {
+	$page = npc_ls_page('viewer', 'import');
+
+	expect($page['body'])->not->toContain('tab=import');
+	expect($page['body'])->not->toContain("id='npc-import'");
+
+	$ids     = array_column(npc_ls_items(npc_ls_request('viewer', 'GET', array('module' => 'hosts', 'action' => 'getHosts', 'limit' => '50'))), 'host_object_id', 'host_name');
+	$refused = npc_ls_page_request('viewer', 'POST', array('module' => 'import', 'action' => 'save', 'selected_items' => (string) $ids['new1'], 'template_id' => '0'));
+
+	expect($refused['body'])->toContain('You do not have permission to add devices');
+	expect((int) $GLOBALS['npc_ls']['db']->query('SELECT COUNT(*) FROM host WHERE id > ' . (int) $GLOBALS['npc_ls']['max_device'])->fetchColumn())->toBe(0);
+});
+
+it('imports Nagios hosts as Cacti devices after a confirmation', function () {
+	$db   = $GLOBALS['npc_ls']['db'];
+	$ids  = array_column(npc_ls_items(npc_ls_request('viewer', 'GET', array('module' => 'hosts', 'action' => 'getHosts', 'limit' => '50'))), 'host_object_id', 'host_name');
+	$list = npc_ls_page('importer', 'import');
+
+	expect($list['status'])->toBe(200);
+
+	foreach ($ids as $id) {
+		expect($list['body'])->toContain("name='chk_" . $id . "'");
+	}
+
+	$confirm = npc_ls_page_request('importer', 'POST', array(
+		'module' => 'import', 'action' => 'confirm', 'chk_' . $ids['new1'] => 'on', 'chk_' . $ids['v6host'] => 'on', 'template_id' => '0',
+	));
+
+	expect($confirm['status'])->toBe(200);
+	expect($confirm['body'])->toContain('<td>new1</td><td>192.0.2.41</td><td>A new device is added</td>');
+	expect($confirm['body'])->toContain('<td>v6host</td><td>2001:db8::10</td><td>A new device is added</td>');
+	expect((int) $db->query('SELECT COUNT(*) FROM host WHERE id > ' . (int) $GLOBALS['npc_ls']['max_device'])->fetchColumn())->toBe(0);
+
+	preg_match("/name='cache_id' value='([0-9a-f]{16})'/", $confirm['body'], $cache);
+	preg_match("/name='selected_items' value='([0-9,]+)'/", $confirm['body'], $selected);
+
+	$save = npc_ls_page_request('importer', 'POST', array(
+		'module' => 'import', 'action' => 'save', 'selected_items' => $selected[1], 'template_id' => '0', 'cache_id' => $cache[1],
+	));
+
+	expect($save['status'])->toBe(302);
+
+	$devices = $db->query('SELECT description, hostname, CAST(npc_host_object_id AS SIGNED) AS npc_host_object_id FROM host WHERE id > ' . (int) $GLOBALS['npc_ls']['max_device'] . ' ORDER BY description')->fetchAll(PDO::FETCH_ASSOC);
+
+	expect($devices)->toBe(array(
+		array('description' => 'new1', 'hostname' => '192.0.2.41', 'npc_host_object_id' => (int) $ids['new1']),
+		array('description' => 'v6host', 'hostname' => '2001:db8::10', 'npc_host_object_id' => (int) $ids['v6host']),
+	));
+
+	$after = npc_ls_page('importer', 'import');
+
+	expect($after['body'])->not->toContain("name='chk_" . $ids['new1'] . "'");
+	expect($after['body'])->toContain('new1: added as Cacti device');
+
+	/* A second save of the same selection adds nothing */
+	npc_ls_page_request('importer', 'POST', array(
+		'module' => 'import', 'action' => 'save', 'selected_items' => $selected[1], 'template_id' => '0', 'cache_id' => $cache[1],
+	));
+
+	expect((int) $db->query('SELECT COUNT(*) FROM host WHERE id > ' . (int) $GLOBALS['npc_ls']['max_device'])->fetchColumn())->toBe(2);
+});

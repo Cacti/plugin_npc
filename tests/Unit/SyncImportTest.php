@@ -8,14 +8,21 @@
 /*
  * Unit coverage for the Nagios host import in controllers/sync.php.
  *
- * The import shells out to cli/add_device.php. The tests point base_path at a
- * temporary tree whose add_device.php records its argument vector, so the real
- * exec() path runs without touching a Cacti install or a database.
+ * The import adds devices through Cacti's api_device_save(). The stand-in
+ * below records its arguments and answers with the id the test sets.
  */
 
 beforeAll(function () {
 	npc_test_stub_cacti_includes();
 	npc_test_load(dirname(__DIR__, 2) . '/controllers/sync.php');
+
+	if (!function_exists('api_device_save')) {
+		function api_device_save(...$args) {
+			$GLOBALS['__test_device_saves'][] = $args;
+
+			return $GLOBALS['__test_device_id'];
+		}
+	}
 });
 
 beforeEach(function () {
@@ -23,25 +30,16 @@ beforeEach(function () {
 	$GLOBALS['__test_db_results'] = array();
 	$GLOBALS['__test_db_fetch_log'] = array();
 	$GLOBALS['__test_denied_realms'] = array();
+	$GLOBALS['__test_device_saves']  = array();
+	$GLOBALS['__test_device_id']     = 12;
 });
-
-/**
- * Temporary Cacti-like tree with a stand-in add_device.php.
- */
-function npc_sync_sandbox() {
-	$base = sys_get_temp_dir() . '/npc-sync-' . uniqid();
-	mkdir($base . '/cli', 0777, true);
-	file_put_contents($base . '/cli/add_device.php', "<?php\nfile_put_contents(__DIR__ . '/argv.json', json_encode(array_slice(\$argv, 1)));\nprint \"Success - new device-id: (12)\\n\";\n");
-
-	return $base;
-}
 
 /**
  * Parameters of one import request.
  */
-function npc_sync_params($base, array $override = array()) {
+function npc_sync_params(array $override = array()) {
 	return array_merge(array(
-		'config'         => array('base_path' => $base),
+		'config'         => $GLOBALS['config'],
 		'description'    => 'web1',
 		'host_object_id' => 10,
 		'ip'             => '192.0.2.10',
@@ -61,7 +59,7 @@ function npc_sync_unmapped_controller() {
 it('reports an already mapped host without running the import', function () {
 	$GLOBALS['__test_db_results']['db_fetch_assoc_prepared']['WHERE npc_host_object_id'] = array(array('id' => 3));
 
-	$out = (new NpcSyncController())->import(npc_sync_params('/nonexistent', array('template_id' => 1)));
+	$out = (new NpcSyncController())->import(npc_sync_params(array('template_id' => 1)));
 
 	expect($out)->toBe('web1|0|0|The host already exists and is mapped');
 });
@@ -73,7 +71,7 @@ it('maps a host whose address already exists in Cacti', function () {
 		}
 	};
 
-	$out = $sync->import(npc_sync_params('/nonexistent', array('template_id' => 1)));
+	$out = $sync->import(npc_sync_params(array('template_id' => 1)));
 
 	expect($out)->toBe('web1|0|1|The host already existed in Cacti with device ID: 5');
 
@@ -83,15 +81,14 @@ it('maps a host whose address already exists in Cacti', function () {
 });
 
 it('imports a new host and maps the returned device id', function () {
-	$base = npc_sync_sandbox();
-
-	$out = npc_sync_unmapped_controller()->import(npc_sync_params($base));
+	$out = npc_sync_unmapped_controller()->import(npc_sync_params());
 
 	expect($out)->toBe('web1|1|1|Success - new device-id: (12)');
+	expect($GLOBALS['__test_device_saves'])->toHaveCount(1);
 
 	$update = end($GLOBALS['__test_db_calls']);
-	expect($update['params'])->toBe(array(10, '12'));
-})->skip(trim((string) shell_exec('command -v php')) === '', 'php binary is not on PATH');
+	expect($update['params'])->toBe(array(10, 12));
+});
 
 /**
  * Run checkHostExists() against a temporary base_path and return the result
@@ -202,42 +199,45 @@ it('removes its temporary file when the cache cannot be moved into place', funct
 	expect(glob($base . '/cache/*'))->toBe(array($base . '/cache/npc_address_cache.json'));
 });
 
-it('passes the import arguments to add_device.php as single values', function () {
-	$base = npc_sync_sandbox();
+it('creates the device with the host values unchanged and the Cacti defaults', function () {
+	$GLOBALS['__test_config'] = array('snmp_community' => 'public', 'snmp_version' => '2', 'default_site' => '3');
 
-	$out = npc_sync_unmapped_controller()->import(npc_sync_params($base, array('description' => 'web 1 & echo extra')));
+	try {
+		$out = npc_sync_unmapped_controller()->import(npc_sync_params(array('description' => 'web 1 & echo extra', 'ip' => '2001:db8::10%eth0')));
+	} finally {
+		$GLOBALS['__test_config'] = array();
+	}
 
 	expect($out)->toBe('web 1 & echo extra|1|1|Success - new device-id: (12)');
-	expect(json_decode(file_get_contents($base . '/cli/argv.json'), true))->toBe(array(
-		'--description=web 1 & echo extra',
-		'--ip=192.0.2.10',
-		'--template=7',
-	));
-})->skip(trim((string) shell_exec('command -v php')) === '', 'php binary is not on PATH');
+
+	$args = $GLOBALS['__test_device_saves'][0];
+
+	expect(array_slice($args, 0, 6))->toBe(array('0', 7, 'web 1 & echo extra', '2001:db8::10%eth0', 'public', '2'));
+	expect($args[10])->toBe('');
+	expect($args[11])->toBe(1);
+	expect($args[25])->toBe('3');
+});
 
 it('rejects an import with a non-numeric template id or an empty address', function (array $override) {
-	$base = npc_sync_sandbox();
-
-	$out = npc_sync_unmapped_controller()->import(array_merge(npc_sync_params($base), $override));
+	$out = npc_sync_unmapped_controller()->import(npc_sync_params($override));
 
 	expect($out)->toBe(($override['description'] ?? 'web1') . '|0|0|Invalid import parameters');
-	expect(file_exists($base . '/cli/argv.json'))->toBeFalse();
+	expect($GLOBALS['__test_device_saves'])->toBe(array());
 })->with(array(
 	'template id with a suffix' => array(array('template_id' => '7; id')),
 	'empty address'             => array(array('ip' => '')),
 	'empty description'         => array(array('description' => '')),
+	'blank address'             => array(array('ip' => '  ')),
 ));
 
 it('refuses the import to a user without device management rights', function () {
 	$GLOBALS['__test_denied_realms'] = array('host.php');
 
-	$base = npc_sync_sandbox();
-
-	$out = npc_sync_unmapped_controller()->import(npc_sync_params($base));
+	$out = npc_sync_unmapped_controller()->import(npc_sync_params());
 
 	expect($out)->toBe('web1|0|0|You do not have permission to add devices');
 	expect($GLOBALS['__test_db_calls'])->toBe(array());
-	expect(file_exists($base . '/cli/argv.json'))->toBeFalse();
+	expect($GLOBALS['__test_device_saves'])->toBe(array());
 });
 
 it('lists the unmapped hosts of the selected hostgroups', function () {
@@ -263,45 +263,30 @@ it('leaves hosts that are already mapped out of the selection', function () {
 	expect(json_decode($out, true))->toBe(array());
 });
 
-it('passes hostile description values through as one argument', function (string $description) {
-	$base = npc_sync_sandbox();
-
-	$out = npc_sync_unmapped_controller()->import(npc_sync_params($base, array('description' => $description)));
+it('stores any description as the device description and nothing else', function (string $description) {
+	$out = npc_sync_unmapped_controller()->import(npc_sync_params(array('description' => $description)));
 
 	expect($out)->toBe($description . '|1|1|Success - new device-id: (12)');
-	expect(json_decode(file_get_contents($base . '/cli/argv.json'), true)[0])->toBe('--description=' . $description);
-	expect(glob($base . '/*'))->toBe(array($base . '/cli'));
+	expect($GLOBALS['__test_device_saves'][0][2])->toBe($description);
+	expect($GLOBALS['__test_device_saves'][0][3])->toBe('192.0.2.10');
 })->with(array(
 	'single quote'          => array("web1' ; echo extra ; '"),
 	'double quote'          => array('web1" ; echo extra ; "'),
 	'command substitution'  => array('web1 $(echo extra)'),
 	'backticks'             => array('web1 `echo extra`'),
 	'redirect and pipe'     => array('web1 > out.txt | cat'),
-	'new line'              => array("web1\necho extra"),
 	'option like text'      => array('--ip=203.0.113.9 --template=1'),
 	'ampersands only'       => array('&& &'),
-))->skip(trim((string) shell_exec('command -v php')) === '', 'php binary is not on PATH');
+));
 
-it('reports a failed import when add_device.php prints no device id', function () {
-	$base = sys_get_temp_dir() . '/npc-sync-' . uniqid();
-	mkdir($base . '/cli', 0777, true);
-	file_put_contents($base . '/cli/add_device.php', "<?php\nprint \"ERROR: Template 7 does not exist\\n\";\nexit(1);\n");
+it('reports a failed import and maps nothing when Cacti does not add the device', function () {
+	$GLOBALS['__test_device_id'] = 0;
 
-	$out = npc_sync_unmapped_controller()->import(npc_sync_params($base));
+	$out = npc_sync_unmapped_controller()->import(npc_sync_params());
 
-	expect($out)->toBe('web1|');
+	expect($out)->toBe('web1|0|0|A failure occurred during import.');
 	expect($GLOBALS['__test_db_calls'])->toBe(array());
-})->skip(trim((string) shell_exec('command -v php')) === '', 'php binary is not on PATH');
-
-it('does not map a host when the import prints a malformed device id', function () {
-	$base = sys_get_temp_dir() . '/npc-sync-' . uniqid();
-	mkdir($base . '/cli', 0777, true);
-	file_put_contents($base . '/cli/add_device.php', "<?php\nprint \"Success - new device-id: ()\\n\";\n");
-
-	$out = npc_sync_unmapped_controller()->import(npc_sync_params($base));
-
-	expect($out)->toBe('web1|1|1|Success - new device-id: ()');
-})->skip(trim((string) shell_exec('command -v php')) === '', 'php binary is not on PATH');
+});
 
 it('answers an unknown address with null from a current cache', function () {
 	list($found) = npc_sync_cache_run('203.0.113.9', 'k1', function ($file) {
@@ -328,7 +313,7 @@ it('does not create or map a device when the address match is ambiguous', functi
 	$controller = new class extends NpcSyncController {
 		function checkHostExists($ip, $cache_id) { return false; }
 	};
-	$result = $controller->import(npc_sync_params('/nonexistent'));
+	$result = $controller->import(npc_sync_params());
 	expect($result)->toContain('|0|0|The address matches more than one Cacti device');
 	expect($GLOBALS['__test_db_calls'])->toBe([]);
 });

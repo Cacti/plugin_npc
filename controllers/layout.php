@@ -20,6 +20,11 @@ class NpcLayoutController extends Controller {
 			'process'    => __('Process Info', 'npc'),
 		);
 
+		/* Importing hosts adds Cacti devices, so the tab needs the Devices realm */
+		if (api_user_realm_auth('host.php')) {
+			$tabs['import'] = __('Import', 'npc');
+		}
+
 		/* only a known tab name is ever written into the page */
 		$current_tab = 'dashboard';
 		if (isset_request_var('tab')) {
@@ -141,7 +146,14 @@ class NpcLayoutController extends Controller {
 		<?php print get_md5_include_js('plugins/npc/js/npc.js'); ?>
 		<?php
 
-		print "<div id='npc-content'></div>\n";
+		/* The Import tab is drawn here; js/npc.js draws the others */
+		if ($current_tab === 'import') {
+			require_once(dirname(__FILE__) . '/import.php');
+
+			print "<div id='npc-import'>" . (new NpcImportController())->listHosts() . "</div>\n";
+		} else {
+			print "<div id='npc-content'></div>\n";
+		}
 
 		bottom_footer();
 	}

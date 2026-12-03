@@ -1010,6 +1010,9 @@ var npc = (function($) {
 			case 'process':
 				renderProcessInfo();
 				break;
+			case 'import':
+				/* drawn by the server */
+				break;
 			default:
 				renderDashboard();
 				break;

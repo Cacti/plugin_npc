@@ -39,7 +39,8 @@ not implemented in this version.
 ## Features
 
 1) An NPC tab in the console header with seven screens: Dashboard, Hosts,
-   Services, Comments, Downtime, Event Log and Process Info.
+   Services, Comments, Downtime, Event Log and Process Info, and an Import
+   screen for users who may add devices.
 
 2) The screens are built with jQuery on the Cacti theme. ExtJS is not used.
 
@@ -63,14 +64,33 @@ not implemented in this version.
 7) The command line scripts `perfdata.php` and `cli.php`, which print Nagios
    performance data in the form a Cacti data input method reads.
 
-Importing Nagios hosts into Cacti (N2C) and per user screen layouts have server
-side code but no screen, so neither can be used from the interface.
+Per user screen layouts have server side code but no screen, so they cannot
+be used from the interface.
 
 Unchecked hosts and services are shown as pending. Active downtime comes from
 Nagios's status depth, so future schedules do not hide maintenance already in
 progress and an untriggered flexible window is not shown as active downtime.
 Host imports preserve IPv6 interface zones and reject addresses that identify
 multiple Cacti devices. Existing address caches rebuild once for this change.
+
+## Importing Nagios hosts
+
+The Import screen lists the Nagios hosts that no Cacti device is mapped to. It
+is shown to users who hold the Devices realm as well as the NPC realm.
+
+1. Check the hosts to import and choose the Device Template for new devices
+   (the default comes from the Default Device Template setting), then click
+   Continue.
+
+2. The next page shows what will happen to each host: a new device is added,
+   the host is mapped to the existing device with the same address, or the
+   host is left out because its address matches more than one device. IPv4 and
+   IPv6 addresses are compared in their canonical form, and the addresses of
+   Cacti devices that are host names are looked up.
+
+3. Click Continue to import. New devices take the host name as description,
+   the Nagios address as hostname and the SNMP and availability defaults of
+   Cacti. The result of each host is shown as a message.
 
 ## Usage
 
@@ -133,9 +153,9 @@ Below are the minimum requirements:
     Naemon 1.6.0 with naemon-livestatus).
   - Legacy: Nagios 3.x with NDOUtils 1.4b7.
 
-The plugin needs no PHP extension beyond the ones Cacti itself needs. Importing
-hosts from Nagios runs `cli/add_device.php` with `exec()`, which needs `php` in
-the PATH of the web server user.
+The plugin needs no PHP extension beyond the ones Cacti itself needs. Imported
+hosts are added through Cacti's device API, the same way the Devices page
+adds them.
 
 The NPC Plugin, first written for Cacti 0.8.7, has been updated to work with
 Cacti 1.2.x.  However, testing has been very light.  We will need feedback from
@@ -319,9 +339,9 @@ in the `npc_objects` table the first time it lists it; objects that NDOUtils
 listed before keep their ID, so host and graph mappings carry over.
 
 With Livestatus, these parts still read the NDOUtils tables and show nothing
-without them: the Nagios Host Mapping drop-down on the device page, the host
-import, `perfdata.php` and `cli.php`, and the check performance, notification
-and state history data.
+without them: the Nagios Host Mapping drop-down on the device page,
+`perfdata.php` and `cli.php`, and the check performance, notification and
+state history data.
 
 ## Configuring Nagios for NDOUtils (legacy)
 
