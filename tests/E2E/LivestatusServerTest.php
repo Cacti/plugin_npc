@@ -364,3 +364,77 @@ it('reports an unreachable Livestatus instead of an empty page', function () {
 	expect($out['success'])->toBeFalse();
 	expect($out['msg'])->toContain('Unable to connect to Livestatus');
 });
+
+/** The page of a tab as the named user. */
+function npc_ls_page($user, $tab) {
+	$state = $GLOBALS['npc_ls'];
+
+	return npc_http($state['server'], 'GET', 'plugins/npc/npc.php', array('module' => 'layout', 'action' => 'drawFrame', 'tab' => $tab), $state['jars'][$user], 'livestatus');
+}
+
+it('offers the command links only to a user with the commands realm', function () {
+	$viewer    = npc_ls_page('viewer', 'services');
+	$commander = npc_ls_page('commander', 'services');
+
+	expect($viewer['status'])->toBe(200);
+	expect($viewer['body'])->toContain('plugins/npc/css/npc.css?');
+	expect($viewer['body'])->toContain('canCommand:       false,');
+	expect($viewer['body'])->toContain('"Service Status Totals":"Service Status Totals"');
+	expect($commander['body'])->toContain('canCommand:       true,');
+});
+
+it('gives the status screens the attempt and state duration of each service', function () {
+	$out  = npc_ls_request('viewer', 'GET', array('module' => 'services', 'action' => 'getServices', 'p_state' => 'not_ok', 'limit' => '1000'));
+	$rows = npc_ls_items($out);
+
+	expect($rows)->not->toBe(array());
+
+	foreach ($rows as $row) {
+		expect($row['state_duration'])->toBeInt()->toBeGreaterThanOrEqual(0);
+		expect((int) $row['current_check_attempt'])->toBeGreaterThanOrEqual(1);
+		expect((int) $row['max_check_attempts'])->toBeGreaterThanOrEqual((int) $row['current_check_attempt']);
+		expect(array_key_exists('local_graph_id', $row))->toBeTrue();
+	}
+});
+
+it('schedules a flexible service downtime with its own duration', function () {
+	$marker = $GLOBALS['npc_ls']['marker'] . '-flexible';
+	$start  = time() + 600;
+
+	$out = npc_ls_request('commander', 'POST', array(
+		'module' => 'nagios', 'action' => 'command', 'p_command' => 'SCHEDULE_SVC_DOWNTIME',
+		'p_host_name' => 'web1', 'p_service_description' => 'HTTP', 'p_start_time' => (string) $start, 'p_end_time' => (string) ($start + 7200),
+		'p_fixed' => '0', 'p_trigger_id' => '0', 'p_duration' => '1800', 'p_author' => 'commander', 'p_comment' => $marker,
+	));
+
+	expect($out)->toBe(array('success' => true));
+	expect(npc_ls_eventually(fn () => count(npc_ls_naemon('downtimes', array('id'), array(NpcLql::filter('comment', '=', $marker)))) === 1))->toBeTrue();
+
+	$row = npc_ls_naemon('downtimes', array('fixed', 'duration', 'start_time', 'end_time'), array(NpcLql::filter('comment', '=', $marker)))[0];
+
+	expect($row)->toBe(array('fixed' => 0, 'duration' => 1800, 'start_time' => $start, 'end_time' => $start + 7200));
+});
+
+it('refuses a command with values Nagios would misread and sends nothing', function ($fields, $message) {
+	$marker = $GLOBALS['npc_ls']['marker'] . '-refused-' . substr(md5($message), 0, 6);
+	$start  = time();
+
+	$out = npc_ls_request('commander', 'POST', array_merge(array(
+		'module' => 'nagios', 'action' => 'command', 'p_command' => 'SCHEDULE_HOST_DOWNTIME',
+		'p_host_name' => 'db1', 'p_start_time' => (string) $start, 'p_end_time' => (string) ($start + 600),
+		'p_fixed' => '1', 'p_trigger_id' => '0', 'p_duration' => '600', 'p_author' => 'commander', 'p_comment' => $marker,
+	), $fields));
+
+	expect($out['success'])->toBeFalse();
+	expect($out['msg'])->toContain($message);
+
+	usleep(500000);
+
+	expect(npc_ls_naemon('downtimes', array('id'), array(NpcLql::filter('comment', '=', $marker))))->toBe(array());
+})->with(array(
+	'end before start'          => array(array('p_end_time' => '1'), 'The end time must be after the start time.'),
+	'flexible without duration' => array(array('p_fixed' => '0', 'p_duration' => '0'), 'needs a duration'),
+	'not a number'              => array(array('p_duration' => '10m'), 'duration must be a whole number'),
+	'author too long'           => array(array('p_author' => str_repeat('a', 256)), 'author contains characters'),
+	'missing author'            => array(array('p_author' => ''), 'Missing required parameter: author'),
+));
