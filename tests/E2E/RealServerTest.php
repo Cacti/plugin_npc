@@ -462,6 +462,41 @@ it('lists the hostgroups selected for the import as JSON', function () {
 	expect(npc_rs_json($response))->toBe(array());
 });
 
+it('no longer serves the retired graph header', function () {
+	$state    = $GLOBALS['npc_rs'];
+	$response = npc_http($state['server'], 'GET', 'plugins/npc/top_graph_header.php', ['action' => 'zoom', 'local_graph_id' => '1'], $state['jars']['admin'], 'real-server');
+
+	/* PHP's built-in server answers a missing file with the directory's
+	   index.php, which is the plugin's redirect stub. */
+	expect($response['status'])->toBe(302);
+	expect($response['location'])->toBe('../index.php');
+	expect($response['body'])->toBe('');
+});
+
+it('sends an empty response for the configuration bootstrap', function () {
+	$response = npc_http($GLOBALS['npc_rs']['server'], 'GET', 'plugins/npc/config.php', [], sys_get_temp_dir() . '/npc-jar-' . uniqid(), 'real-server');
+
+	expect($response['status'])->toBe(200);
+	expect($response['body'])->toBe('');
+});
+
+it('creates the NPC settings of a user without them on the next page load', function () {
+	$state = $GLOBALS['npc_rs'];
+	$db    = $state['db'];
+	$user  = $state['users'][0];
+
+	$db->prepare('DELETE FROM npc_settings WHERE user_id = ?')->execute([$user]);
+
+	npc_http($state['server'], 'GET', 'index.php', [], $state['jars']['viewer'], 'real-server');
+
+	$stored = $db->prepare('SELECT settings FROM npc_settings WHERE user_id = ?');
+	$stored->execute([$user]);
+	$settings = unserialize((string) $stored->fetchColumn(), ['allowed_classes' => false]);
+
+	expect($settings)->toBeArray();
+	expect($settings['date_format'] ?? null)->toBe('s%3AY-m-d');
+});
+
 /** Run one of the plugin's command line scripts with Cacti's own command line bootstrap. */
 function npc_rs_cli($script, array $args) {
 	$options = array('-d', 'display_errors=stderr');

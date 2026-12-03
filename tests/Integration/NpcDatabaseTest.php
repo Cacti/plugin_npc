@@ -223,6 +223,39 @@ it('removes the settings of deleted users and creates those of new users', funct
 	expect($pdo->query("SELECT version FROM plugin_config WHERE directory = 'npc'")->fetchColumn())->toBe($version);
 });
 
+it('stores the default settings of a new user as one literal value', function () {
+	$pdo = $GLOBALS['npc_db'];
+
+	if ($pdo->query("SHOW TABLES LIKE 'user_auth'")->rowCount() === 0) {
+		$this->markTestSkipped('Cacti user table is not available.');
+	}
+
+	npc_db_insert($pdo, 'user', ['npc_db_quoted_user', 'x', 0, '', '', 'on', '']);
+	$new = (int) $pdo->lastInsertId();
+
+	$defaults = [
+		'date_format' => "s:d M 'y",
+		'note'        => "x'); DELETE FROM npc_settings; -- \\",
+	];
+
+	$restore                         = $GLOBALS['npc_default_settings'] ?? null;
+	$_SESSION['sess_user_id']        = 1;
+	$GLOBALS['npc_default_settings'] = $defaults;
+
+	try {
+		npc_config_settings();
+	} finally {
+		unset($_SESSION['sess_user_id']);
+		$GLOBALS['npc_default_settings'] = $restore;
+	}
+
+	$stored = $pdo->prepare('SELECT settings FROM npc_settings WHERE user_id = ?');
+	$stored->execute([$new]);
+
+	expect(unserialize((string) $stored->fetchColumn(), ['allowed_classes' => false]))->toBe($defaults);
+	expect(npc_db_settings_users($pdo))->toContain(1);
+});
+
 it('runs the upgrade against the real tables when the stored version is old', function () {
 	$pdo = $GLOBALS['npc_db'];
 

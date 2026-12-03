@@ -100,6 +100,28 @@ it('removes tombstoned paths and the tests/ tree, keeps whitelist/.git/expected,
 	expect($logged)->not->toContain('.md_style.rb');
 });
 
+it('removes the retired graph header from an existing install with the shipped manifest', function () {
+	$base   = sys_get_temp_dir() . '/npc-prune-shipped-' . uniqid();
+	$plugin = $base . '/plugins/npc';
+	mkdir($plugin, 0777, true);
+	copy(dirname(__DIR__, 2) . '/manifest.json', $plugin . '/manifest.json');
+	file_put_contents($plugin . '/top_graph_header.php', "<?php\n");
+	file_put_contents($plugin . '/setup.php', "<?php\n");
+	$restore = $GLOBALS['config']['base_path'];
+
+	$GLOBALS['config']['base_path'] = $base;
+
+	try {
+		npc_prune_files();
+	} finally {
+		$GLOBALS['config']['base_path'] = $restore;
+	}
+
+	expect(is_file($plugin . '/top_graph_header.php'))->toBeFalse();
+	expect(is_file($plugin . '/setup.php'))->toBeTrue();
+	expect(implode("\n", $GLOBALS['__test_cacti_log']))->not->toContain('top_graph_header.php');
+});
+
 it('is a safe no-op when the manifest is missing', function () {
 	$base    = sys_get_temp_dir() . '/npc-prune-missing-' . uniqid();
 	mkdir($base . '/plugins/npc', 0777, true);
