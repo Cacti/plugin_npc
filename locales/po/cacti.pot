@@ -21,7 +21,7 @@ msgstr ""
 msgid "You do not have permission to create data input methods."
 msgstr ""
 
-#: controllers/cacti.php setup.php
+#: controllers/cacti.php controllers/import.php setup.php
 msgid "None"
 msgstr ""
 
@@ -40,6 +40,82 @@ msgstr ""
 
 #: controllers/hosts.php controllers/services.php
 msgid "N/A"
+msgstr ""
+
+#: controllers/import.php
+msgid "Import Nagios Hosts"
+msgstr ""
+
+#: controllers/import.php
+msgid "Every Nagios host is mapped to a Cacti device."
+msgstr ""
+
+#: controllers/import.php
+msgid "Select all"
+msgstr ""
+
+#: controllers/import.php
+msgid "Address"
+msgstr ""
+
+#: controllers/import.php
+msgid "Alias"
+msgstr ""
+
+#: controllers/import.php controllers/layout.php
+msgid "Host"
+msgstr ""
+
+#: controllers/import.php
+msgid "Device Template for new devices:"
+msgstr ""
+
+#: controllers/import.php
+msgid "Continue"
+msgstr ""
+
+#: controllers/import.php
+msgid "Select at least one Nagios host and a valid Device Template."
+msgstr ""
+
+#: controllers/import.php
+#, php-format
+msgid "Click Continue to import these Nagios hosts. New devices use the Device Template %s."
+msgstr ""
+
+#: controllers/import.php controllers/layout.php
+msgid "Import"
+msgstr ""
+
+#: controllers/import.php
+msgid "Left out: the address matches more than one Cacti device"
+msgstr ""
+
+#: controllers/import.php
+#, php-format
+msgid "Mapped to the existing device %s"
+msgstr ""
+
+#: controllers/import.php
+msgid "A new device is added"
+msgstr ""
+
+#: controllers/import.php controllers/layout.php
+msgid "Cancel"
+msgstr ""
+
+#: controllers/import.php
+#, php-format
+msgid "%s: added as Cacti device %s"
+msgstr ""
+
+#: controllers/import.php
+#, php-format
+msgid "%s: mapped to Cacti device %s"
+msgstr ""
+
+#: controllers/import.php controllers/sync.php
+msgid "You do not have permission to add devices"
 msgstr ""
 
 #: controllers/layout.php
@@ -146,10 +222,6 @@ msgstr ""
 
 #: controllers/layout.php
 msgid "No records found."
-msgstr ""
-
-#: controllers/layout.php
-msgid "Host"
 msgstr ""
 
 #: controllers/layout.php
@@ -301,10 +373,6 @@ msgid "Submit"
 msgstr ""
 
 #: controllers/layout.php
-msgid "Cancel"
-msgstr ""
-
-#: controllers/layout.php
 msgid "Enter an author."
 msgstr ""
 
@@ -358,6 +426,32 @@ msgstr ""
 
 #: controllers/services.php
 msgid "Host Groups"
+msgstr ""
+
+#: controllers/sync.php
+msgid "The host already exists and is mapped"
+msgstr ""
+
+#: controllers/sync.php
+msgid "The address matches more than one Cacti device"
+msgstr ""
+
+#: controllers/sync.php
+#, php-format
+msgid "The host already existed in Cacti with device ID: %s"
+msgstr ""
+
+#: controllers/sync.php
+msgid "Invalid import parameters"
+msgstr ""
+
+#: controllers/sync.php
+msgid "A failure occurred during import."
+msgstr ""
+
+#: controllers/sync.php
+#, php-format
+msgid "Success - new device-id: (%s)"
 msgstr ""
 
 #: includes/backend.php

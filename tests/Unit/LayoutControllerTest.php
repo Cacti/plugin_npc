@@ -127,3 +127,37 @@ it('offers the commands only with the command realm and remote commands enabled'
 	'setting off'            => array(array(), '', 'false'),
 	'no command realm'       => array(array('npc1.php'), 'on', 'false'),
 ));
+
+it('offers the Import tab only to a user with the Devices realm', function () {
+	expect(npc_layout_output('hosts'))->toContain('tab=import');
+
+	$GLOBALS['__test_denied_realms'] = array('host.php');
+
+	try {
+		$html = npc_layout_output('import');
+	} finally {
+		$GLOBALS['__test_denied_realms'] = array();
+	}
+
+	expect($html)->not->toContain('tab=import');
+	expect($html)->toContain("currentTab:       'dashboard'");
+	expect($html)->not->toContain("id='npc-import'");
+});
+
+it('draws the host list on the Import tab instead of the script container', function () {
+	npc_test_stub_cacti_includes();
+	$GLOBALS['__test_db_results'] = array('db_fetch_assoc_prepared' => array('FROM npc_hoststatus' => array(
+		array('host_object_id' => 11, 'host_name' => 'db1', 'address' => '192.0.2.21', 'alias' => ''),
+	)));
+
+	try {
+		$html = npc_layout_output('import');
+	} finally {
+		$GLOBALS['__test_db_results'] = array();
+	}
+
+	expect($html)->toContain("currentTab:       'import'");
+	expect($html)->toContain("<div id='npc-import'>");
+	expect($html)->toContain("name='chk_11'");
+	expect($html)->not->toContain("<div id='npc-content'>");
+});

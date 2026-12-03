@@ -673,3 +673,12 @@ test('leaves the last check empty for an object Nagios has not checked yet', () 
 
 	assert.match(env.html['#npc-host-table'], /<td class="npc-status hostPending">Pending<\/td><td><\/td><td><\/td>/);
 });
+
+test('leaves the Import tab to the server', () => {
+	const env = load({config: {currentTab: 'import'}});
+
+	env.ready();
+
+	assert.strictEqual(env.requests.length, 0);
+	assert.strictEqual(env.html['#npc-content'], undefined);
+});
