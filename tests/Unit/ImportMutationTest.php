@@ -17,28 +17,13 @@ beforeAll(function () {
 	require_once dirname(__DIR__, 2) . '/controllers/controller.php';
 	npc_test_load(dirname(__DIR__, 2) . '/controllers/import.php');
 
-	if (!function_exists('api_device_save')) {
-		function api_device_save(...$args) {
-			$GLOBALS['__test_device_saves'][] = $args;
+	require_once __DIR__ . '/support/cacti-stubs.php';
 
-			return $GLOBALS['__test_device_id'];
-		}
-	}
 
-	if (!function_exists('general_header')) {
-		function general_header() {
-			print '[general_header]';
-		}
-	}
-
-	if (!function_exists('bottom_footer')) {
-		function bottom_footer() {
-			print '[bottom_footer]';
-		}
-	}
 });
 
 beforeEach(function () {
+	$GLOBALS['__test_page_markers'] = true;
 	$GLOBALS['__test_db_calls']      = array();
 	$GLOBALS['__test_db_fetch_log']  = array();
 	$GLOBALS['__test_denied_realms'] = array();
@@ -75,6 +60,7 @@ beforeEach(function () {
 });
 
 afterEach(function () {
+	unset($GLOBALS['__test_page_markers']);
 	$_REQUEST = array();
 	$GLOBALS['__test_config'] = array();
 });

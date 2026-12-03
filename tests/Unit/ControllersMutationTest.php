@@ -179,18 +179,12 @@ it('answers the log as version 1 JSON', function () {
 });
 
 it('adds the device with the poller flag -1 at the end', function () {
-	if (!function_exists('api_device_save')) {
-		function api_device_save(...$args) {
-			$GLOBALS['__test_device_saves'][] = $args;
-
-			return $GLOBALS['__test_device_id'] ?? 12;
-		}
-	}
+	require_once __DIR__ . '/support/cacti-stubs.php';
 
 	npc_test_load(dirname(__DIR__, 2) . '/controllers/sync.php');
 	$GLOBALS['__test_device_saves'] = array();
 
 	(new NpcSyncController())->createDevice('web1', '192.0.2.10', 7);
 
-	expect(end($GLOBALS['__test_device_saves'][0]))->toBe(-1);
+	expect($GLOBALS['__test_device_saves'][0]['bulk_walk_size'])->toBe(-1);
 });

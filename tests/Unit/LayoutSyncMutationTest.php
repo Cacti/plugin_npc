@@ -12,34 +12,12 @@
 
 beforeAll(function () {
 	npc_test_stub_cacti_includes();
-	if (!function_exists('api_device_save')) {
-		function api_device_save(...$args) {
-			$GLOBALS['__test_device_saves'][] = $args;
-
-			return $GLOBALS['__test_device_id'];
-		}
-	}
+	require_once __DIR__ . '/support/cacti-stubs.php';
 
 	require_once dirname(__DIR__, 2) . '/setup.php';
 	require_once dirname(__DIR__, 2) . '/controllers/controller.php';
 	npc_test_load(dirname(__DIR__, 2) . '/controllers/layout.php');
 	npc_test_load(dirname(__DIR__, 2) . '/controllers/sync.php');
-
-	if (!function_exists('general_header')) {
-		function general_header() {
-		}
-	}
-
-	if (!function_exists('bottom_footer')) {
-		function bottom_footer() {
-		}
-	}
-
-	if (!function_exists('csrf_get_tokens')) {
-		function csrf_get_tokens() {
-			return 'token';
-		}
-	}
 });
 
 
@@ -152,7 +130,7 @@ it('rejects a description of blanks', function () {
 it('hands the template to the device as a whole number', function () {
 	npcl_sync(null)->importHost(10, 'web1', '192.0.2.10', '7', 'k');
 
-	expect($GLOBALS['__test_device_saves'][0][1])->toBe(7);
+	expect($GLOBALS['__test_device_saves'][0]['device_template_id'])->toBe(7);
 });
 
 it('adds the device on the poller of the configuration, or the local poller without one', function () {
@@ -169,8 +147,8 @@ it('adds the device on the poller of the configuration, or the local poller with
 		$config = $restore;
 	}
 
-	expect($GLOBALS['__test_device_saves'][0][24])->toBe(4);
-	expect($GLOBALS['__test_device_saves'][1][24])->toBe(1);
+	expect($GLOBALS['__test_device_saves'][0]['poller_id'])->toBe(4);
+	expect($GLOBALS['__test_device_saves'][1]['poller_id'])->toBe(1);
 });
 
 it('returns the new device id as a whole number', function () {

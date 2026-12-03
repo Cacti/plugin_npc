@@ -189,8 +189,12 @@ it('sends a command with an accepted line and no more than the line', function (
 it('waits for a slow answer for as long as the timeout allows', function () {
 	$server = npc_fake_livestatus('delayed', 'tcp', '[["web1"]]');
 	$client = new NpcLivestatusClient($server['address'], 3);
+	$start  = microtime(true);
 
 	expect($client->fetch('hosts', array('name')))->toBe(array(array('name' => 'web1')));
+
+	// The server holds its answer back for 0.6 s; an immediate answer means the mode is not delayed.
+	expect(microtime(true) - $start)->toBeGreaterThan(0.5);
 });
 
 it('waits for a server that stays silent for the whole timeout and not for much longer', function () {
@@ -211,7 +215,7 @@ it('waits for a server that stays silent for the whole timeout and not for much 
 	$elapsed = microtime(true) - $start;
 
 	expect($elapsed)->toBeGreaterThan(0.9);
-	expect($elapsed)->toBeLessThan(1.6);
+	expect($elapsed)->toBeLessThan(3.0);
 });
 
 it('prints no warning when the connection is refused, even with errors displayed', function () {

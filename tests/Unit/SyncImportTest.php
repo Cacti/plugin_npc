@@ -16,13 +16,7 @@ beforeAll(function () {
 	npc_test_stub_cacti_includes();
 	npc_test_load(dirname(__DIR__, 2) . '/controllers/sync.php');
 
-	if (!function_exists('api_device_save')) {
-		function api_device_save(...$args) {
-			$GLOBALS['__test_device_saves'][] = $args;
-
-			return $GLOBALS['__test_device_id'];
-		}
-	}
+	require_once __DIR__ . '/support/cacti-stubs.php';
 });
 
 beforeEach(function () {
@@ -212,10 +206,11 @@ it('creates the device with the host values unchanged and the Cacti defaults', f
 
 	$args = $GLOBALS['__test_device_saves'][0];
 
-	expect(array_slice($args, 0, 6))->toBe(array('0', 7, 'web 1 & echo extra', '2001:db8::10%eth0', 'public', '2'));
-	expect($args[10])->toBe('');
-	expect($args[11])->toBe(1);
-	expect($args[25])->toBe('3');
+	expect(array_map(fn ($name) => $args[$name], array('id', 'device_template_id', 'description', 'hostname', 'snmp_community', 'snmp_version')))
+		->toBe(array('0', 7, 'web 1 & echo extra', '2001:db8::10%eth0', 'public', '2'));
+	expect($args['disabled'])->toBe('');
+	expect($args['availability_method'])->toBe(1);
+	expect($args['site_id'])->toBe('3');
 });
 
 it('rejects an import with a non-numeric template id or an empty address', function (array $override) {
@@ -267,8 +262,8 @@ it('stores any description as the device description and nothing else', function
 	$out = npc_sync_unmapped_controller()->import(npc_sync_params(array('description' => $description)));
 
 	expect($out)->toBe($description . '|1|1|Success - new device-id: (12)');
-	expect($GLOBALS['__test_device_saves'][0][2])->toBe($description);
-	expect($GLOBALS['__test_device_saves'][0][3])->toBe('192.0.2.10');
+	expect($GLOBALS['__test_device_saves'][0]['description'])->toBe($description);
+	expect($GLOBALS['__test_device_saves'][0]['hostname'])->toBe('192.0.2.10');
 })->with(array(
 	'single quote'          => array("web1' ; echo extra ; '"),
 	'double quote'          => array('web1" ; echo extra ; "'),

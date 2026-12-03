@@ -647,15 +647,16 @@ it('maps the event log, newest first, from the last day', function () {
 });
 
 it('maps every field of the process status', function () {
-	$now = time();
-
 	[$backend] = npcm_backend(array('status' => array(array('1.6.0', 42, 1767225000, 1767225500, 1767224000, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0))));
 
-	$out = $backend->processInfo(new NpcNagiosController());
+	$before = time();
+	$out    = $backend->processInfo(new NpcNagiosController());
+	$after  = time();
+	$range  = array_map('npcm_date', range($before, $after));
 
 	expect($out)->toHaveCount(1);
-	expect($out[0]['status_update_time'])->toBeIn(array(npcm_date($now), npcm_date($now + 1)));
-	expect($out[0]['server_time'])->toBeIn(array(npcm_date($now), npcm_date($now + 1)));
+	expect($out[0]['status_update_time'])->toBeIn($range);
+	expect($out[0]['server_time'])->toBeIn($range);
 
 	unset($out[0]['status_update_time'], $out[0]['server_time']);
 
