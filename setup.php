@@ -2,6 +2,7 @@
 /* $Id: setup.php 213 2009-06-19 12:28:18Z divagater $ */
 
 require_once(__DIR__ . '/includes/database.php');
+require_once(__DIR__ . '/includes/livestatus.php');
 /*
  +-------------------------------------------------------------------------+
  | Nagios Plugin for Cacti                                                 |
@@ -174,18 +175,15 @@ function plugin_npc_uninstall() {
 }
 
 function npc_config_arrays() {
-	global $user_auth_realms, $user_auth_realm_filenames, $npc_date_format, $npc_time_format;
+	global $user_auth_realms, $npc_date_format, $npc_time_format;
 	global $npc_default_settings, $npc_log_level, $npc_config_type;
 
 	if (isset($_SESSION['sess_user_id'])) {
 		$user_id=$_SESSION['sess_user_id'];
 
-		$npc_realm = db_fetch_cell_prepared("SELECT id FROM plugin_config WHERE directory = ?", array('npc'));
 		$npc_enabled = db_fetch_cell_prepared("SELECT status FROM plugin_config WHERE directory = ?", array('npc'));
 
 		if ($npc_enabled == '1') {
-			$user_auth_realm_filenames['npc.php'] = 9000 + $npc_realm;
-
 			$npc_log_level = array(
 				'0' => __('None', 'npc'),
 				'1' => __('ERROR - Log errors only', 'npc'),
@@ -368,7 +366,7 @@ function npc_config_settings() {
 			// Reset stored cookie values.
 			db_execute('DELETE FROM npc_settings');
 
-			db_execute("UPDATE plugin_config SET version = '".$current_npc_version."' where directory='npc'");
+			db_execute_prepared('UPDATE plugin_config SET version = ? WHERE directory = ?', [$current_npc_version, 'npc']);
 		}
 
 		if ($npc_enabled == '1') {
@@ -379,8 +377,8 @@ function npc_config_settings() {
 
 			// Add exitsting users to npc_settings
 			for ($i = 0; $i < count($cUser); $i++) {
-				if (!db_fetch_cell('SELECT user_id FROM npc_settings WHERE user_id = ' . $cUser[$i]['id'])) {
-					db_execute('INSERT INTO npc_settings VALUES('. $cUser[$i]['id'].",'".serialize($npc_default_settings)."')");
+				if (!db_fetch_cell_prepared('SELECT user_id FROM npc_settings WHERE user_id = ?', [$cUser[$i]['id']])) {
+					db_execute_prepared('INSERT INTO npc_settings VALUES(?, ?)', [$cUser[$i]['id'], serialize($npc_default_settings)]);
 				}
 			}
 
@@ -396,14 +394,42 @@ function npc_config_settings() {
 					'friendly_name' => __('General Settings', 'npc'),
 					'method' => 'spacer',
 				),
+				'npc_backend' => array(
+					'friendly_name' => __('Data Source', 'npc'),
+					'description' => __('Where NPC reads the Nagios status from. Livestatus asks a running Nagios 4 or Naemon directly. The NDOUtils tables are the legacy source that NDOUtils fills in the Cacti database.', 'npc'),
+					'method' => 'drop_array',
+					'default' => 'ndo',
+					'array' => array(
+						'ndo'        => __('NDOUtils tables (legacy)', 'npc'),
+						'livestatus' => __('Livestatus', 'npc'),
+					),
+				),
+				'npc_livestatus_address' => array(
+					'friendly_name' => __('Livestatus Address', 'npc'),
+					'description' => __('The Livestatus Unix socket, for example /var/cache/naemon/live, or host:port of a Livestatus TCP listener, for example 192.0.2.10:6557 or [2001:db8::10]:6557.', 'npc'),
+					'method' => 'textbox',
+					'max_length' => 255,
+					'filter' => FILTER_CALLBACK,
+					'options' => array('options' => 'npc_livestatus_validate_address'),
+				),
+				'npc_livestatus_timeout' => array(
+					'friendly_name' => __('Livestatus Timeout', 'npc'),
+					'description' => __('Seconds to wait for Livestatus to connect and answer, from 1 to 60.', 'npc'),
+					'method' => 'textbox',
+					'default' => '10',
+					'max_length' => 2,
+					'size' => 5,
+					'filter' => FILTER_CALLBACK,
+					'options' => array('options' => 'npc_livestatus_validate_timeout'),
+				),
 				'npc_nagios_commands' => array(
 					'friendly_name' => __('Remote Commands', 'npc'),
-					'description' => __('Allow commands to be written to the Nagios command file.', 'npc'),
+					'description' => __('Allow commands to be sent to Nagios: through the Nagios command file for the NDOUtils data source, through Livestatus for the Livestatus data source.', 'npc'),
 					'method' => 'checkbox',
 				),
 				'npc_nagios_cmd_path' => array(
 					'friendly_name' => __('Nagios Command File Path', 'npc'),
-					'description' => __('The path to the Nagios command file (nagios.cmd).', 'npc'),
+					'description' => __('The path to the Nagios command file (nagios.cmd). Used with the NDOUtils data source only.', 'npc'),
 					'method' => 'textbox',
 					'max_length' => 255,
 				),

@@ -29,6 +29,9 @@ if (!function_exists('npc_e2e_run')) {
 
 		mkdir($npc, 0700, true);
 		mkdir($base . '/include', 0700, true);
+		mkdir($base . '/lib', 0700, true);
+		/* npc.php loads Cacti's device API for the host import modules. */
+		file_put_contents($base . '/lib/api_device.php', "<?php\n");
 		copy($root . '/' . $script, $npc . '/' . $script);
 		copy(__DIR__ . '/front-controller-auth.php', $base . '/include/auth.php');
 		copy(__DIR__ . '/front-controller-auth.php', $base . '/include/cli_check.php');

@@ -372,6 +372,12 @@ if (!function_exists('cacti_escapeshellarg')) {
 	}
 }
 
+if (!function_exists('api_plugin_load_realms')) {
+	function api_plugin_load_realms() {
+		$GLOBALS['__test_realms_loaded'] = ($GLOBALS['__test_realms_loaded'] ?? 0) + 1;
+	}
+}
+
 if (!function_exists('api_user_realm_auth')) {
 	function api_user_realm_auth($filename = '') {
 		return !in_array($filename, $GLOBALS['__test_denied_realms'] ?? array(), true);
@@ -392,6 +398,7 @@ if (!function_exists('is_realm_allowed')) {
 
 if (!function_exists('raise_message')) {
 	function raise_message($message_id, $message = '', $message_level = 0) {
+		$GLOBALS['__test_messages'][] = array('id' => $message_id, 'message' => $message, 'level' => $message_level);
 	}
 }
 
@@ -486,6 +493,10 @@ if (!defined('POLLER_VERBOSITY_NONE')) {
 
 if (!defined('MESSAGE_LEVEL_ERROR')) {
 	define('MESSAGE_LEVEL_ERROR', 1);
+}
+
+if (!defined('MESSAGE_LEVEL_INFO')) {
+	define('MESSAGE_LEVEL_INFO', 2);
 }
 
 if (!function_exists('plugin_test_read_source')) {

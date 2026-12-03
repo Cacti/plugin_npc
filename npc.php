@@ -36,6 +36,7 @@ $allowed_modules = array(
 	'settings'      => array('save'),
 	'cacti'         => array('getHostTemplates', 'getHostnames', 'addDataInputMethod', 'generateHash', 'getGraphList'),
 	'sync'          => array('import', 'getHosts', 'listHostgroups'),
+	'import'        => array('confirm', 'save'),
 );
 
 $module = 'layout';
@@ -78,6 +79,7 @@ $post_only = array(
 	'comments' => array('deleteAllHostComments', 'deleteAllServiceComments'),
 	'cacti'    => array('addDataInputMethod'),
 	'sync'     => array('import'),
+	'import'   => array('confirm', 'save'),
 	'hosts'    => array('setMappedGraph'),
 	'services' => array('setMappedGraph'),
 	'settings' => array('save'),
@@ -105,6 +107,11 @@ if (!file_exists($controller_path)) {
 }
 
 require_once($controller_path);
+
+/* The host import adds devices through Cacti's device API. */
+if ($module === 'sync' || $module === 'import') {
+	include_once($config['base_path'] . '/lib/api_device.php');
+}
 
 $class = 'Npc' . ucfirst($module) . 'Controller';
 
@@ -169,7 +176,22 @@ if (isset($obj->start) && isset($obj->limit) && $obj->limit > 0) {
 	$obj->currentPage = intval($obj->start / $obj->limit) + 1;
 }
 
-$out = $obj->$action($params);
+/* A Livestatus backend that cannot be reached answers every request with an
+   error the screens can show, instead of an empty page. */
+try {
+	$out = $obj->$action($params);
+} catch (NpcLivestatusException $e) {
+	cacti_log('ERROR: NPC Livestatus request for ' . $module . '/' . $action . ' failed: ' . $e->getMessage(), false, 'NPC');
+
+	http_response_code(502);
+	$out = json_encode(array('success' => false, 'msg' => __('The Livestatus request failed: %s', $e->getMessage(), 'npc')));
+}
+
+/* A controller that answers with a redirect names the page in $location. */
+if (!empty($obj->location)) {
+	header('Location: ' . $obj->location);
+	exit;
+}
 
 if ($out) {
 	print $out;

@@ -1,0 +1,107 @@
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Status colours of the NPC Hosts and Services tabs. Each status cell sets
+ * both its background and its text colour, so the contrast is the same in
+ * the light and dark themes and is at least 4.5:1 (WCAG AA) for each pair.
+ */
+
+.npc-status.hostUp,
+.npc-status.svcOk {
+	background-color: #2e7d32;
+	color: #ffffff;
+}
+
+.npc-status.svcWarning {
+	background-color: #f9a825;
+	color: #000000;
+}
+
+.npc-status.hostDown,
+.npc-status.svcCritical,
+.npc-status.npc-problems {
+	background-color: #c62828;
+	color: #ffffff;
+}
+
+.npc-status.svcUnknown {
+	background-color: #ef6c00;
+	color: #000000;
+}
+
+.npc-status.hostUnreachable {
+	background-color: #8b0000;
+	color: #ffffff;
+}
+
+.npc-status.hostPending,
+.npc-status.svcPending {
+	background-color: #546e7a;
+	color: #ffffff;
+}
+
+/* The themes give hostUp and hostDown a small monospace font for the device
+   list; a status cell keeps the font of the other cells. */
+.npc-status {
+	font-family: inherit;
+	font-size: inherit;
+	font-weight: bold;
+	text-align: center;
+	white-space: nowrap;
+}
+
+.npc-totals-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+.npc-totals {
+	flex: 1 1 320px;
+}
+
+.npc-count {
+	text-align: center;
+}
+
+.npc-status-table tr.npc-host-first td {
+	border-top: 1px solid rgba(128, 128, 128, 0.5);
+}
+
+/* The reason a command was refused, readable in both themes */
+.npc-cmd-error {
+	background-color: #c62828;
+	color: #ffffff;
+	font-weight: bold;
+	margin-bottom: 6px;
+	padding: 4px 6px;
+}
+
+.npc-cmd-error:empty {
+	display: none;
+}
+
+.npc-empty {
+	text-align: center;
+}

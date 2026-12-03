@@ -223,6 +223,67 @@ it('removes the settings of deleted users and creates those of new users', funct
 	expect($pdo->query("SELECT version FROM plugin_config WHERE directory = 'npc'")->fetchColumn())->toBe($version);
 });
 
+it('stores the default settings of a new user as one literal value', function () {
+	$pdo = $GLOBALS['npc_db'];
+
+	if ($pdo->query("SHOW TABLES LIKE 'user_auth'")->rowCount() === 0) {
+		$this->markTestSkipped('Cacti user table is not available.');
+	}
+
+	npc_db_insert($pdo, 'user', ['npc_db_quoted_user', 'x', 0, '', '', 'on', '']);
+	$new = (int) $pdo->lastInsertId();
+
+	$defaults = [
+		'date_format' => "s:d M 'y",
+		'note'        => "x'); DELETE FROM npc_settings; -- \\",
+	];
+
+	$restore                         = $GLOBALS['npc_default_settings'] ?? null;
+	$_SESSION['sess_user_id']        = 1;
+	$GLOBALS['npc_default_settings'] = $defaults;
+
+	try {
+		npc_config_settings();
+	} finally {
+		unset($_SESSION['sess_user_id']);
+		$GLOBALS['npc_default_settings'] = $restore;
+	}
+
+	$stored = $pdo->prepare('SELECT settings FROM npc_settings WHERE user_id = ?');
+	$stored->execute([$new]);
+
+	expect(unserialize((string) $stored->fetchColumn(), ['allowed_classes' => false]))->toBe($defaults);
+	expect(npc_db_settings_users($pdo))->toContain(1);
+});
+
+it('keeps the realms Cacti registered for the NPC pages', function () {
+	$pdo = $GLOBALS['npc_db'];
+
+	if ($pdo->query("SHOW TABLES LIKE 'plugin_realms'")->rowCount() === 0) {
+		$this->markTestSkipped('Cacti plugin realm table is not available.');
+	}
+
+	// The mapping api_plugin_load_realms() builds: plugin realm id + 100.
+	$registered = $pdo->query("SELECT file, id + 100 FROM plugin_realms WHERE plugin = 'npc' ORDER BY file")->fetchAll(PDO::FETCH_KEY_PAIR);
+	$registered = array_map('intval', $registered);
+
+	expect(array_keys($registered))->toBe(['npc.php', 'npc1.php']);
+
+	$restore                              = $GLOBALS['user_auth_realm_filenames'] ?? null;
+	$GLOBALS['user_auth_realm_filenames'] = $registered;
+	$_SESSION['sess_user_id']             = 1;
+
+	try {
+		npc_config_arrays();
+		$mapped = $GLOBALS['user_auth_realm_filenames'];
+	} finally {
+		unset($_SESSION['sess_user_id']);
+		$GLOBALS['user_auth_realm_filenames'] = $restore;
+	}
+
+	expect($mapped)->toBe($registered);
+});
+
 it('runs the upgrade against the real tables when the stored version is old', function () {
 	$pdo = $GLOBALS['npc_db'];
 
@@ -351,4 +412,25 @@ it('batches comment metadata without changing newest comment selection', functio
 	expect($response['items'][0]['comment'])->toBe('operator*|*latest');
 	expect($response['items'][0]['acknowledgement'])->toBe('operator*|*ack');
 	expect($GLOBALS['__test_db_fetch_log'])->toHaveCount(3);
+});
+
+it('gives the status screens the attempts, state duration and mapped graph from the NDO tables', function () {
+	$pdo = $GLOBALS['npc_db'];
+	npc_algorithm_fixture($pdo);
+	/* The times are written in PHP's time zone, the one the controllers read them in */
+	$pdo->prepare('UPDATE npc_hoststatus SET current_check_attempt = 2, max_check_attempts = 5, last_state_change = ? WHERE host_object_id = 19900')->execute([date('Y-m-d H:i:s', time() - 7200)]);
+	$pdo->prepare('UPDATE npc_servicestatus SET current_check_attempt = 3, max_check_attempts = 3, last_state_change = ? WHERE service_object_id = 19901')->execute([date('Y-m-d H:i:s', time() - 86400)]);
+	$pdo->exec('INSERT INTO npc_host_graphs (host_object_id, local_graph_id) VALUES (19900, 71)');
+	$pdo->exec('INSERT INTO npc_service_graphs (service_object_id, local_graph_id) VALUES (19901, 72)');
+
+	$host    = json_decode((new NpcHostsController())->getHosts(), true)['response']['value']['items'][0];
+	$service = json_decode((new NpcServicesController())->getServices(), true)['response']['value']['items'][0];
+
+	expect((int) $host['current_check_attempt'])->toBe(2);
+	expect((int) $host['max_check_attempts'])->toBe(5);
+	expect($host['state_duration'])->toBeGreaterThanOrEqual(7200)->toBeLessThan(7260);
+	expect((int) $host['local_graph_id'])->toBe(71);
+	expect((int) $service['current_check_attempt'])->toBe(3);
+	expect($service['state_duration'])->toBeGreaterThanOrEqual(86400)->toBeLessThan(86460);
+	expect((int) $service['local_graph_id'])->toBe(72);
 });

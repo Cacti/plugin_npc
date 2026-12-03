@@ -16,10 +16,11 @@ require_once($config['base_path'] . '/plugins/npc/controllers/downtime.php');
 class NpcServicesController extends Controller {
 
 	function getServices() {
-		$services = $this->services();
+		$services = npc_backend()->services($this);
 
 		$comments = new NpcCommentsController;
 		$latest = $comments->getLatestForObjects(array_column($services, 'service_object_id'));
+		$now = time();
 
 		for ($i = 0; $i < count($services); $i++) {
 			foreach ($services[$i] as $k => $v) {
@@ -30,6 +31,8 @@ class NpcServicesController extends Controller {
 			}
 
 			unset($services[$i]['Host']);
+
+			$services[$i]['state_duration'] = $this->stateDuration($services[$i]['last_state_change'] ?? '', $now);
 
 			if ($services[$i]['problem_has_been_acknowledged']) {
 				$services[$i]['acknowledgement'] = $latest[$services[$i]['service_object_id']]['acknowledgement'] ?? 0;
@@ -73,7 +76,7 @@ class NpcServicesController extends Controller {
 			'obsess_over_service'
 		);
 
-		$service = $this->services();
+		$service = npc_backend()->services($this);
 		$results = $this->flattenArray($service);
 
 		$hostgroups = array();
@@ -101,6 +104,15 @@ class NpcServicesController extends Controller {
 	}
 
 	function summary() {
+		return $this->jsonOutput(npc_backend()->serviceStateCounts($this));
+	}
+
+	/**
+	 * The service counts per state from the NDO tables, for NpcNdoBackend.
+	 *
+	 * @return array
+	 */
+	function stateCounts() {
 		$status = array(
 			'critical' => 0,
 			'warning'  => 0,
@@ -122,7 +134,7 @@ class NpcServicesController extends Controller {
 			}
 		}
 
-		return $this->jsonOutput($status);
+		return $status;
 	}
 
 	function getServiceStatesByHost($host_object_id) {

@@ -31,6 +31,7 @@
             <file>setup.php</file>
             <file>nagioscmd.php</file>
             <directory suffix=".php">controllers</directory>
+            <directory suffix=".php">includes</directory>
         </include>
     </source>
 </phpunit>

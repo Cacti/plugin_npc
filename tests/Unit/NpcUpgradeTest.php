@@ -18,6 +18,7 @@ beforeAll(function () {
 beforeEach(function () {
 	$GLOBALS['__test_db_calls']   = array();
 	$GLOBALS['__test_db_results'] = array();
+	$GLOBALS['__test_db_fetch_log'] = [];
 	unset($GLOBALS['__test_db_fetch_cell']);
 });
 
@@ -44,10 +45,13 @@ it('runs the schema upgrade and prune, then updates plugin_config on a version d
 	}
 
 	$updates = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-		return $call['fn'] === 'db_execute' && stripos($call['sql'], 'UPDATE plugin_config') !== false;
+		return stripos($call['sql'], 'UPDATE plugin_config') !== false;
 	}));
 
-	expect($updates)->not->toBeEmpty();
+	expect($updates)->toHaveCount(1);
+	expect($updates[0]['fn'])->toBe('db_execute_prepared');
+	expect($updates[0]['sql'])->not->toContain('9.9.9');
+	expect($updates[0]['params'])->toBe(['9.9.9', 'npc']);
 });
 
 it('adds the importance column to the contacts table on upgrade', function () {
@@ -75,13 +79,21 @@ it('creates settings for new users and removes the settings of deleted users', f
 	$calls = $GLOBALS['__test_db_calls'];
 
 	$insert = array_values(array_filter($calls, function ($call) {
-		return $call['fn'] === 'db_execute' && strpos($call['sql'], 'INSERT INTO npc_settings VALUES(5,') === 0;
+		return strpos($call['sql'], 'INSERT INTO npc_settings') === 0;
+	}));
+	$lookup = array_values(array_filter($GLOBALS['__test_db_fetch_log'], function ($call) {
+		return strpos($call['sql'], 'FROM npc_settings WHERE') !== false;
 	}));
 	$delete = array_values(array_filter($calls, function ($call) {
 		return $call['fn'] === 'db_execute_prepared' && strpos($call['sql'], 'DELETE FROM npc_settings') === 0;
 	}));
 
 	expect($insert)->toHaveCount(1);
+	expect($insert[0]['fn'])->toBe('db_execute_prepared');
+	expect($insert[0]['params'])->toBe([5, serialize(['date_format' => 's:Y-m-d'])]);
+	expect($lookup)->toHaveCount(1);
+	expect($lookup[0]['fn'])->toBe('db_fetch_cell_prepared');
+	expect($lookup[0]['params'])->toBe([5]);
 	expect($delete)->toHaveCount(1);
 	expect($delete[0]['params'])->toBe(array(9));
 });

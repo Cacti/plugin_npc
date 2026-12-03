@@ -43,77 +43,115 @@ class NpcSyncController extends Controller {
      * @return string   The pipe delimited results
      */
     function import($params) {
+        $description = isset($params['description']) && is_string($params['description']) ? $params['description'] : '';
+        $result      = $this->importHost($params['host_object_id'] ?? 0, $description, $params['ip'] ?? '', $params['template_id'] ?? '', $params['cache_id'] ?? '');
+
+        return($description . '|' . (int) $result['imported'] . '|' . (int) $result['mapped'] . '|' . $result['message']);
+    }
+
+    /**
+     * importHost
+     *
+     * Maps a Nagios host to the Cacti device with its address, or creates the
+     * device through api_device_save() and maps it. The host is left alone
+     * when it is already mapped or its address matches more than one device.
+     *
+     * @param  int    $host_object_id  The NPC object id of the Nagios host
+     * @param  string $description     The description of a new device
+     * @param  string $address         The address of the Nagios host
+     * @param  mixed  $template_id     The device template of a new device, 0 for none
+     * @param  string $cache_id        The key of the address cache, see checkHostExists()
+     * @return array  imported, mapped, message and the Cacti device id or null
+     */
+    function importHost($host_object_id, $description, $address, $template_id, $cache_id) {
+        $result = array('imported' => false, 'mapped' => false, 'message' => '', 'id' => null);
 
         if (!api_user_realm_auth('host.php')) {
-            return($params['description'] . '|0|0|You do not have permission to add devices');
+            $result['message'] = __('You do not have permission to add devices', 'npc');
+            return($result);
         }
 
-        $this->logger('info', get_class($this), __FUNCTION__ , "Starting import of " . $params['description']);
+        $this->logger('info', get_class($this), __FUNCTION__ , "Starting import of " . $description);
 
-        $config = $params['config'];
-        $path = $config["base_path"] . "/cli/add_device.php";
         $cacti = new NpcCactiController();
 
-        $return = $params['description'] . '|';
-
         // If the host exists and is already mapped return with notice
-        if ($cacti->isMapped($params['host_object_id'])) {
-            $this->logger('info', get_class($this), __FUNCTION__ , $params['description'] . " already exists and is mapped.");
-            $return .= '0|0|The host already exists and is mapped';
-            return($return);
+        if ($cacti->isMapped($host_object_id)) {
+            $this->logger('info', get_class($this), __FUNCTION__ , $description . " already exists and is mapped.");
+            $result['message'] = __('The host already exists and is mapped', 'npc');
+            return($result);
         }
 
         // If the host already exists, map it and return.
-        $cactiId = $this->checkHostExists($params['ip'], $params['cache_id']);
+        $cactiId = $this->checkHostExists($address, $cache_id);
 
         if ($cactiId === false) {
-            return $return . '0|0|The address matches more than one Cacti device';
+            $result['message'] = __('The address matches more than one Cacti device', 'npc');
+            return($result);
         }
 
         if ($cactiId !== null) {
-            $cacti->mapHost($params['host_object_id'], $cactiId);
-            $this->logger('info', get_class($this), __FUNCTION__ , $params['description'] . " already existed and was mapped.");
-            $return .= '0|1|The host already existed in Cacti with device ID: ' . $cactiId;
-            return($return);
+            $cacti->mapHost($host_object_id, $cactiId);
+            $this->logger('info', get_class($this), __FUNCTION__ , $description . " already existed and was mapped.");
+            $result['mapped']  = true;
+            $result['id']      = $cactiId;
+            $result['message'] = __('The host already existed in Cacti with device ID: %s', $cactiId, 'npc');
+            return($result);
         }
 
-        if ($params['description'] === '' || $params['ip'] === '' || !ctype_digit((string) $params['template_id'])) {
-            $this->logger('warn', get_class($this), __FUNCTION__ , "Import rejected, invalid parameters for " . $params['description']);
-            $return .= '0|0|Invalid import parameters';
-            return($return);
+        if (!is_string($description) || trim($description) === '' || !is_string($address) || trim($address) === ''
+            || !ctype_digit((string) $template_id)) {
+            $this->logger('warn', get_class($this), __FUNCTION__ , "Import rejected, invalid parameters for " . $description);
+            $result['message'] = __('Invalid import parameters', 'npc');
+            return($result);
         }
 
-        $importCmd = 'php ' . cacti_escapeshellarg($path)
-                   . ' --description=' . cacti_escapeshellarg($params['description'])
-                   . ' --ip=' . cacti_escapeshellarg($params['ip'])
-                   . ' --template=' . cacti_escapeshellarg($params['template_id'])
-                   . ' 2> /dev/null';
+        $id = $this->createDevice($description, $address, (int) $template_id);
 
-        $this->logger('debug', get_class($this), __FUNCTION__ , "Import command: $importCmd");
-
-        exec($importCmd, $status);
-
-        if(is_array($status)) {
-            foreach ($status as $output) {
-
-                preg_match("/Success - new device-id: \((.*)\)/", $output, $matches);
-
-                if (isset($matches[1])) {
-                    // Import was successful. Now map the hosts
-                    $cacti->mapHost($params['host_object_id'], $matches[1]);
-                    $this->logger('info', get_class($this), __FUNCTION__ , "Successfully imported and mapped " . $params['description'] . ": $output");
-                    $return .= '1|1|' . $output;
-                } elseif (isset($matches[0])) {
-                    $this->logger('error', get_class($this), __FUNCTION__ , "Import failed: " . print_r($status, true));
-                    $return .= '1|0|A failure occurred during import.';
-                }
-            }
-        } else {
-            $this->logger('error', get_class($this), __FUNCTION__ , "Import command failed: $importCmd");
-            $return .= '0|0|Unknown failure';
+        if ($id === false) {
+            $this->logger('error', get_class($this), __FUNCTION__ , "Import of " . $description . " failed.");
+            $result['message'] = __('A failure occurred during import.', 'npc');
+            return($result);
         }
 
-        return($return);
+        $cacti->mapHost($host_object_id, $id);
+        $this->logger('info', get_class($this), __FUNCTION__ , "Successfully imported and mapped " . $description . " as device " . $id);
+
+        $result['imported'] = true;
+        $result['mapped']   = true;
+        $result['id']       = $id;
+        $result['message']  = __('Success - new device-id: (%s)', $id, 'npc');
+
+        return($result);
+    }
+
+    /**
+     * createDevice
+     *
+     * Adds a device through api_device_save() with the defaults that
+     * cli/add_device.php uses: the SNMP, availability and poller settings of
+     * Cacti, the default site and the local poller.
+     *
+     * @return int|false  the new device id, or false when Cacti refused it
+     */
+    function createDevice($description, $address, $template_id) {
+        global $config;
+
+        $id = api_device_save('0', $template_id, $description, $address,
+            read_config_option('snmp_community'), read_config_option('snmp_version'),
+            read_config_option('snmp_username'), read_config_option('snmp_password'),
+            read_config_option('snmp_port'), read_config_option('snmp_timeout'), '', 1,
+            read_config_option('ping_method'), read_config_option('ping_port'),
+            read_config_option('ping_timeout'), read_config_option('ping_retries'), '',
+            read_config_option('snmp_auth_protocol'), read_config_option('snmp_priv_passphrase'),
+            read_config_option('snmp_priv_protocol'), '', '', read_config_option('max_get_size'),
+            read_config_option('device_threads'), $config['poller_id'] ?? 1, read_config_option('default_site'), '', '', -1);
+
+        if (is_error_message() || empty($id)) {
+            return(false);
+        }
+
+        return((int) $id);
     }
 
     /**
