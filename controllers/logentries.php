@@ -33,6 +33,23 @@ class NpcLogentriesController extends Controller {
      * @return string   json output
      */
     function getLogs() {
+        $results = $this->flattenArray(npc_backend()->logEntries($this));
+
+        $response['response']['value']['items'] = $results;
+        $response['response']['value']['total_count'] = $this->numRecords;
+        $response['response']['value']['version']     = 1;
+
+        return(json_encode($response));
+    }
+
+    /**
+     * logEntries
+     *
+     * Returns log entries from the NDO tables, for NpcNdoBackend
+     *
+     * @return array
+     */
+    function logEntries() {
 
         /* Maps searchable fields passed in from the client */
         $fieldMap = array('logentry_data' => 'l.logentry_data',
@@ -61,12 +78,6 @@ class NpcLogentriesController extends Controller {
             ' . $this->limitClause(),
             $params);
 
-        $results = $this->flattenArray($results);
-
-        $response['response']['value']['items'] = $results;
-        $response['response']['value']['total_count'] = $this->numRecords;
-        $response['response']['value']['version']     = 1;
-
-        return(json_encode($response));
+        return($results);
     }
 }

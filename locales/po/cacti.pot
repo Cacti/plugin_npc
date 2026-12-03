@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-10-23 22:20-0600\n"
+"POT-Creation-Date: 2026-12-03 01:35+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -79,10 +79,6 @@ msgid "Remote Commands must be enabled under console->Settings->NPC"
 msgstr ""
 
 #: controllers/nagios.php
-msgid "The Nagios Command File Path must be set under console->Settings->NPC"
-msgstr ""
-
-#: controllers/nagios.php
 msgid "Service Check Execution Time"
 msgstr ""
 
@@ -102,6 +98,14 @@ msgstr ""
 msgid "Host Groups"
 msgstr ""
 
+#: includes/backend.php
+msgid "The Nagios Command File Path must be set under console->Settings->NPC"
+msgstr ""
+
+#: includes/backend.php
+msgid "The Livestatus address must be set under console->Settings->NPC"
+msgstr ""
+
 #: npc.php
 msgid "Invalid module requested."
 msgstr ""
@@ -116,6 +120,11 @@ msgstr ""
 
 #: npc.php
 msgid "Controller not found."
+msgstr ""
+
+#: npc.php
+#, php-format
+msgid "The Livestatus request failed: %s"
 msgstr ""
 
 #: setup.php
@@ -163,11 +172,43 @@ msgid "General Settings"
 msgstr ""
 
 #: setup.php
+msgid "Data Source"
+msgstr ""
+
+#: setup.php
+msgid "Where NPC reads the Nagios status from. Livestatus asks a running Nagios 4 or Naemon directly. The NDOUtils tables are the legacy source that NDOUtils fills in the Cacti database."
+msgstr ""
+
+#: setup.php
+msgid "NDOUtils tables (legacy)"
+msgstr ""
+
+#: setup.php
+msgid "Livestatus"
+msgstr ""
+
+#: setup.php
+msgid "Livestatus Address"
+msgstr ""
+
+#: setup.php
+msgid "The Livestatus Unix socket, for example /var/cache/naemon/live, or host:port of a Livestatus TCP listener, for example 192.0.2.10:6557 or [2001:db8::10]:6557."
+msgstr ""
+
+#: setup.php
+msgid "Livestatus Timeout"
+msgstr ""
+
+#: setup.php
+msgid "Seconds to wait for Livestatus to connect and answer, from 1 to 60."
+msgstr ""
+
+#: setup.php
 msgid "Remote Commands"
 msgstr ""
 
 #: setup.php
-msgid "Allow commands to be written to the Nagios command file."
+msgid "Allow commands to be sent to Nagios: through the Nagios command file for the NDOUtils data source, through Livestatus for the Livestatus data source."
 msgstr ""
 
 #: setup.php
@@ -175,7 +216,7 @@ msgid "Nagios Command File Path"
 msgstr ""
 
 #: setup.php
-msgid "The path to the Nagios command file (nagios.cmd)."
+msgid "The path to the Nagios command file (nagios.cmd). Used with the NDOUtils data source only."
 msgstr ""
 
 #: setup.php

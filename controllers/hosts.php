@@ -15,7 +15,7 @@ require_once($config['base_path'] . '/plugins/npc/controllers/comments.php');
 class NpcHostsController extends Controller {
 
 	function getHosts() {
-		$results = $this->hosts();
+		$results = npc_backend()->hosts($this);
 
 		$comments = new NpcCommentsController;
 		$hosts = $this->flattenArray($results);
@@ -61,7 +61,7 @@ class NpcHostsController extends Controller {
 			'notifications_enabled', 'obsess_over_host'
 		);
 
-		$hosts   = $this->hosts();
+		$hosts   = npc_backend()->hosts($this);
 		$results = $this->flattenArray($hosts);
 		$output  = array();
 
@@ -78,6 +78,15 @@ class NpcHostsController extends Controller {
 	}
 
 	function summary() {
+		return $this->jsonOutput(npc_backend()->hostStateCounts($this));
+	}
+
+	/**
+	 * The host counts per state from the NDO tables, for NpcNdoBackend.
+	 *
+	 * @return array
+	 */
+	function stateCounts() {
 		$status = array(
 			'down'        => 0,
 			'unreachable' => 0,
@@ -98,7 +107,7 @@ class NpcHostsController extends Controller {
 			}
 		}
 
-		return $this->jsonOutput($status);
+		return $status;
 	}
 
 	function getPerfData($id) {

@@ -39,7 +39,7 @@ class NpcNagiosController extends Controller {
 	 * @return string   json output
 	 */
 	function getProgramStatus() {
-		return($this->jsonOutput($this->processInfo()));
+		return($this->jsonOutput(npc_backend()->processInfo($this)));
 	}
 
 	/**
@@ -72,7 +72,7 @@ class NpcNagiosController extends Controller {
 			'obsess_over_services'
 		);
 
-		$results = $this->processInfo();
+		$results = npc_backend()->processInfo($this);
 
 		$x = 0;
 		foreach ($fields as $key) {
@@ -164,13 +164,12 @@ class NpcNagiosController extends Controller {
 			return(json_encode($response));
         }
 
-		if (!read_config_option('npc_nagios_cmd_path')) {
-			$response = array('success' => false, 'msg' => __('The Nagios Command File Path must be set under console->Settings->NPC', 'npc'));
-			return(json_encode($response));
-		}
+		/* The command file for NDO, the Livestatus socket for Livestatus */
+		$backend = npc_backend();
+		$error   = $backend->commandSetupError();
 
-		if (!$nagios->setCommandFile(read_config_option('npc_nagios_cmd_path'))) {
-			$response = array('success' => false, 'msg' => $nagios->message);
+		if ($error !== null) {
+			$response = array('success' => false, 'msg' => $error);
 			return(json_encode($response));
 		}
 
@@ -208,8 +207,10 @@ class NpcNagiosController extends Controller {
 		}
 
 		/* Execute the command */
-		if (!$nagios->execute()) {
-			$response = array('success' => false, 'msg' => $nagios->message);
+		$sent = $backend->sendCommand(rtrim($nagios->getCommand(), "\n"));
+
+		if ($sent !== true) {
+			$response = array('success' => false, 'msg' => $sent);
 			return(json_encode($response));
 		}
 
@@ -217,7 +218,7 @@ class NpcNagiosController extends Controller {
 		if ($cmd == "SCHEDULE_HOSTGROUP_SVC_DOWNTIME" && $params['hosts'] == 'true') {
 			$cmd = 'SCHEDULE_HOSTGROUP_HOST_DOWNTIME';
 			$nagios->setCommand($cmd, $args);
-			$nagios->execute();
+			$backend->sendCommand(rtrim($nagios->getCommand(), "\n"));
 		}
 
 		return(json_encode(array('success' => true)));

@@ -12,6 +12,8 @@
  * @version             $Id$
  */
 
+require_once(__DIR__ . '/../includes/backend.php');
+
 /**
  * Base controller class
  *

@@ -169,7 +169,16 @@ if (isset($obj->start) && isset($obj->limit) && $obj->limit > 0) {
 	$obj->currentPage = intval($obj->start / $obj->limit) + 1;
 }
 
-$out = $obj->$action($params);
+/* A Livestatus backend that cannot be reached answers every request with an
+   error the screens can show, instead of an empty page. */
+try {
+	$out = $obj->$action($params);
+} catch (NpcLivestatusException $e) {
+	cacti_log('ERROR: NPC Livestatus request for ' . $module . '/' . $action . ' failed: ' . $e->getMessage(), false, 'NPC');
+
+	http_response_code(502);
+	$out = json_encode(array('success' => false, 'msg' => __('The Livestatus request failed: %s', $e->getMessage(), 'npc')));
+}
 
 if ($out) {
 	print $out;

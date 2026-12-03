@@ -33,6 +33,18 @@ class NpcCommentsController extends Controller {
      * @return array Comment metadata indexed by object identifier.
      */
     function getLatestForObjects($ids) {
+        return npc_backend()->latestComments($this, $ids);
+    }
+
+    /**
+     * The newest acknowledgement and comment per object from the NDO tables,
+     * for NpcNdoBackend.
+     *
+     * @param array $ids Host or service object identifiers on the current page.
+     *
+     * @return array Comment metadata indexed by object identifier.
+     */
+    function ndoLatestForObjects($ids) {
         if (!count($ids)) {
             return array();
         }
@@ -60,8 +72,7 @@ class NpcCommentsController extends Controller {
      * @return string   The acknowledgement
      */
     function getAck($id) {
-        $where = 'c.entry_type = 4';
-        $ack = $this->comments($id, $where);
+        $ack = npc_backend()->comments($this, null, $id, true);
         return($ack[0]['author_name'] . "*|*" . $ack[0]['comment_data']);
     }
 
@@ -74,8 +85,7 @@ class NpcCommentsController extends Controller {
      * @return string   The comment
      */
     function getLastComment($id) {
-        $where = 'c.entry_type != 4';
-        $comment = $this->comments($id, $where);
+        $comment = npc_backend()->comments($this, null, $id, false);
         if (isset($comment[0])) {
             return($comment[0]['author_name'] . "*|*" . $comment[0]['comment_data']);
         }
@@ -91,7 +101,7 @@ class NpcCommentsController extends Controller {
      * @return string   json output
      */
     function getComments() {
-	return($this->jsonOutput($this->comments()));
+	return($this->jsonOutput(npc_backend()->comments($this)));
     }
 
     /**
@@ -102,7 +112,7 @@ class NpcCommentsController extends Controller {
      * @return string   json output
      */
     function getHostComments() {
-        $results = $this->flattenArray($this->comments(null, 'o.objecttype_id = 1'));
+        $results = $this->flattenArray(npc_backend()->comments($this, 1));
         $response['response']['value']['items'] = $results;
         $response['response']['value']['total_count'] = $this->numRecords;
         $response['response']['value']['version']     = 1;
@@ -118,12 +128,17 @@ class NpcCommentsController extends Controller {
      * @return string   json output
      */
     function getServiceComments() {
-        $results = $this->flattenArray($this->comments(null, 'o.objecttype_id = 2'));
+        $results = $this->flattenArray(npc_backend()->comments($this, 2));
 
         for ($i = 0; $i < count($results); $i++) {
+            /* The Livestatus backend returns the icon with the comment */
+            if (array_key_exists('host_icon_image', $results[$i])) {
+                continue;
+            }
+
             $icon = $this->getHostIcon($results[$i]['object_id']);
-            $results[$i]['host_icon_image'] = $icon['icon_image'];
-            $results[$i]['host_icon_image_alt'] = $icon['icon_image_alt'];
+            $results[$i]['host_icon_image'] = $icon['icon_image'] ?? '';
+            $results[$i]['host_icon_image_alt'] = $icon['icon_image_alt'] ?? '';
         }
 
         $response['response']['value']['items'] = $results;
@@ -147,7 +162,7 @@ class NpcCommentsController extends Controller {
         $seen = array();
         $nagios = new NpcNagiosController();
 
-        $results = $this->flattenArray($this->comments(null, 'o.objecttype_id = 1'));
+        $results = $this->flattenArray(npc_backend()->comments($this, 1));
 
         for ($i = 0; $i < count($results); $i++) {
             $host = $results[$i]['host_name'];
@@ -176,7 +191,7 @@ class NpcCommentsController extends Controller {
         $seen = array();
         $nagios = new NpcNagiosController();
 
-        $results = $this->flattenArray($this->comments(null, 'o.objecttype_id = 2'));
+        $results = $this->flattenArray(npc_backend()->comments($this, 2));
 
         for ($i = 0; $i < count($results); $i++) {
             $host = $results[$i]['host_name'];

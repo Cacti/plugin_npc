@@ -77,7 +77,7 @@ beforeAll(function () {
 		'viewer'    => array($realm('npc.php')),
 		'nobody'    => array(1),
 		'commander' => array($realm('npc.php'), $realm('npc1.php')),
-		'admin'     => array($realm('npc.php'), $realm('npc1.php'), 3, 2),
+		'admin'     => array($realm('npc.php'), $realm('npc1.php'), 3, 2, 15),
 	);
 
 	$password          = bin2hex(random_bytes(8));
@@ -565,3 +565,76 @@ it('treats a hostile id as a bound value in the command line scripts', function 
 	'quote'     => array("9400' OR '1'='1"),
 	'separator' => array('9400; DROP TABLE npc_hosts'),
 ));
+
+it('saves a Livestatus setting through Cacti only when it is valid', function (string $address, string $timeout, bool $saved) {
+	$state = $GLOBALS['npc_rs'];
+	$db    = $state['db'];
+
+	/* Saving a settings tab writes every setting of it, so put them all back. */
+	$before = $db->query("SELECT name, value FROM settings WHERE name LIKE 'npc\\_%'")->fetchAll(PDO::FETCH_KEY_PAIR);
+
+	$db->prepare("DELETE FROM settings WHERE name IN ('npc_livestatus_address', 'npc_livestatus_timeout')")->execute();
+
+	try {
+		npc_http($state['server'], 'POST', 'settings.php', array(
+			'action'                 => 'save',
+			'tab'                    => 'npc',
+			'npc_backend'            => 'livestatus',
+			'npc_livestatus_address' => $address,
+			'npc_livestatus_timeout' => $timeout,
+			'npc_nagios_commands'    => 'on',
+			'npc_nagios_cmd_path'    => $state['command_file'],
+			'__csrf_magic'           => $state['tokens']['admin'],
+		), $state['jars']['admin'], 'settings');
+
+		$stored = $db->query("SELECT name, value FROM settings WHERE name IN ('npc_livestatus_address', 'npc_livestatus_timeout')")->fetchAll(PDO::FETCH_KEY_PAIR);
+	} finally {
+		$db->exec("DELETE FROM settings WHERE name LIKE 'npc\\_%'");
+
+		foreach ($before as $name => $value) {
+			$db->prepare('REPLACE INTO settings (name, value) VALUES (?, ?)')->execute(array($name, $value));
+		}
+	}
+
+	if ($saved) {
+		expect($stored)->toBe(array('npc_livestatus_address' => $address, 'npc_livestatus_timeout' => $timeout));
+	} else {
+		expect($stored)->not->toHaveKey('npc_livestatus_address');
+	}
+})->with(array(
+	'socket path'          => array('/var/cache/naemon/live', '10', true),
+	'host and port'        => array('192.0.2.10:6557', '5', true),
+	'IPv6 and port'        => array('[2001:db8::10]:6557', '60', true),
+	'relative path'        => array('../../etc/passwd', '10', false),
+	'port out of range'    => array('192.0.2.10:70000', '10', false),
+	'line break'           => array("192.0.2.10:6557\nGET hosts", '10', false),
+));
+
+it('refuses a Livestatus timeout outside 1 to 60 seconds', function (string $timeout) {
+	$state  = $GLOBALS['npc_rs'];
+	$db     = $state['db'];
+	$before = $db->query("SELECT name, value FROM settings WHERE name LIKE 'npc\\_%'")->fetchAll(PDO::FETCH_KEY_PAIR);
+
+	$db->prepare("DELETE FROM settings WHERE name = 'npc_livestatus_timeout'")->execute();
+
+	try {
+		npc_http($state['server'], 'POST', 'settings.php', array(
+			'action'                 => 'save',
+			'tab'                    => 'npc',
+			'npc_livestatus_timeout' => $timeout,
+			'npc_nagios_commands'    => 'on',
+			'npc_nagios_cmd_path'    => $state['command_file'],
+			'__csrf_magic'           => $state['tokens']['admin'],
+		), $state['jars']['admin'], 'settings');
+
+		$stored = $db->query("SELECT value FROM settings WHERE name = 'npc_livestatus_timeout'")->fetchColumn();
+	} finally {
+		$db->exec("DELETE FROM settings WHERE name LIKE 'npc\\_%'");
+
+		foreach ($before as $name => $value) {
+			$db->prepare('REPLACE INTO settings (name, value) VALUES (?, ?)')->execute(array($name, $value));
+		}
+	}
+
+	expect($stored)->toBeFalse();
+})->with(array('0', '61', 'ten'));
