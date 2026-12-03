@@ -5,6 +5,10 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* feature: Read the Nagios status and send commands through Livestatus (Unix socket
+  or host:port) for Nagios 4 and Naemon; a new Data Source setting selects Livestatus
+  or the NDOUtils tables, which stay the default
+* dev: Run the end-to-end tests against Naemon with Livestatus in Docker, locally and in CI
 * issue: Remove the unused Cacti 0.8 graph header (top_graph_header.php); upgrades
   delete it from existing installs
 * issue: Bind the plugin version and the user settings values in the NPC settings
