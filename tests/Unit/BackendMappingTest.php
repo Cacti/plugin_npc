@@ -105,6 +105,71 @@ function npcm_date($time) {
 	return date('Y-m-d H:i:s', $time);
 }
 
+/** The status fields every host, service and servicegroup row carries, in the order of the rows. */
+function npcm_status_keys() {
+	return array(
+		'output', 'long_output', 'perfdata', 'current_state', 'has_been_checked', 'state_type',
+		'current_check_attempt', 'max_check_attempts', 'last_check', 'next_check', 'last_state_change',
+		'problem_has_been_acknowledged', 'acknowledgement_type', 'scheduled_downtime_depth', 'is_flapping',
+		'percent_state_change', 'latency', 'execution_time', 'notifications_enabled', 'active_checks_enabled',
+		'passive_checks_enabled', 'event_handler_enabled', 'flap_detection_enabled', 'process_performance_data',
+		'check_command', 'event_handler',
+	);
+}
+
+/** Name the values of a status block by npcm_status_keys(); a missing or extra value is an error. */
+function npcm_status_row(array $values) {
+	return array_combine(npcm_status_keys(), $values);
+}
+
+/** The status fields expected of a service built by npcm_service() and mapped to a row. */
+function npcm_service_status($description) {
+	return npcm_status_row(array(
+		'out ' . $description,    // output
+		'long ' . $description,   // long_output
+		'perf ' . $description,   // perfdata
+		2,                        // current_state
+		1,                        // has_been_checked
+		1,                        // state_type
+		3,                        // current_check_attempt
+		4,                        // max_check_attempts
+		npcm_date(1767225600),    // last_check
+		npcm_date(1767225900),    // next_check
+		npcm_date(1767225300),    // last_state_change
+		0,                        // problem_has_been_acknowledged
+		1,                        // acknowledgement_type
+		2,                        // scheduled_downtime_depth
+		0,                        // is_flapping
+		7.5,                      // percent_state_change
+		0.75,                     // latency
+		1.5,                      // execution_time
+		0,                        // notifications_enabled
+		1,                        // active_checks_enabled
+		0,                        // passive_checks_enabled
+		1,                        // event_handler_enabled
+		0,                        // flap_detection_enabled
+		1,                        // process_performance_data
+		'check_http',             // check_command
+		'handler',                // event_handler
+	));
+}
+
+/** A backend with two hostgroups and two servicegroups, each holding the one host or service. */
+function npcm_two_group_backend() {
+	return npcm_backend(
+		array(
+			'hostgroups'    => array(array('a', 'A'), array('b', 'B')),
+			'hosts'         => array(array('h1', array('a', 'b'), 0, 1, '')),
+			'servicegroups' => array(array('x', 'X'), array('y', 'Y')),
+			'services'      => array(array_merge(npcm_service('h1', 'HTTP'), array(array('x', 'y')))),
+		),
+		array(
+			array('name1' => 'a', 'name2' => '', 'object_id' => 31), array('name1' => 'b', 'name2' => '', 'object_id' => 32),
+			array('name1' => 'x', 'name2' => '', 'object_id' => 41), array('name1' => 'y', 'name2' => '', 'object_id' => 42),
+		)
+	);
+}
+
 /** The recorded lookups of npc_objects: array(type, names...). */
 function npcm_lookups() {
 	$found = array();
@@ -128,7 +193,7 @@ it('maps every field of a host and gives an unknown host id 0 and no graph', fun
 	$query = new NpcHostsController();
 	$rows  = $backend->hosts($query);
 
-	expect($rows[1])->toBe(array(
+	expect($rows[1])->toBe(array_merge(array(
 		'instance_name'                 => '',
 		'host_name'                     => 'web1',
 		'display_name'                  => 'Display web1',
@@ -141,34 +206,36 @@ it('maps every field of a host and gives an unknown host id 0 and no graph', fun
 		'icon_image_alt'                => 'Icon',
 		'local_graph_id'                => '77',
 		'host_object_id'                => 11,
-		'output'                        => 'out web1',
-		'long_output'                   => 'long web1',
-		'perfdata'                      => 'perf web1',
-		'current_state'                 => 1,
-		'has_been_checked'              => 1,
-		'state_type'                    => 0,
-		'current_check_attempt'         => 2,
-		'max_check_attempts'            => 5,
-		'last_check'                    => npcm_date(1767225600),
-		'next_check'                    => npcm_date(1767225660),
-		'last_state_change'             => npcm_date(1767225000),
-		'problem_has_been_acknowledged' => 1,
-		'acknowledgement_type'          => 2,
-		'scheduled_downtime_depth'      => 3,
-		'is_flapping'                   => 1,
-		'percent_state_change'          => 12.5,
-		'latency'                       => 0.25,
-		'execution_time'                => 0.5,
-		'notifications_enabled'         => 1,
-		'active_checks_enabled'         => 0,
-		'passive_checks_enabled'        => 1,
-		'event_handler_enabled'         => 0,
-		'flap_detection_enabled'        => 1,
-		'process_performance_data'      => 0,
-		'check_command'                 => 'check_ping!1',
-		'event_handler'                 => 'restart',
+	), npcm_status_row(array(
+		'out web1',                       // output
+		'long web1',                      // long_output
+		'perf web1',                      // perfdata
+		1,                                // current_state
+		1,                                // has_been_checked
+		0,                                // state_type
+		2,                                // current_check_attempt
+		5,                                // max_check_attempts
+		npcm_date(1767225600),            // last_check
+		npcm_date(1767225660),            // next_check
+		npcm_date(1767225000),            // last_state_change
+		1,                                // problem_has_been_acknowledged
+		2,                                // acknowledgement_type
+		3,                                // scheduled_downtime_depth
+		1,                                // is_flapping
+		12.5,                             // percent_state_change
+		0.25,                             // latency
+		0.5,                              // execution_time
+		1,                                // notifications_enabled
+		0,                                // active_checks_enabled
+		1,                                // passive_checks_enabled
+		0,                                // event_handler_enabled
+		1,                                // flap_detection_enabled
+		0,                                // process_performance_data
+		'check_ping!1',                   // check_command
+		'restart',                        // event_handler
+	)), array(
 		'obsess_over_host'              => 1,
-	));
+	)));
 
 	expect($rows[0]['host_name'])->toBe('new1');
 	expect($rows[0]['host_object_id'])->toBe(0);
@@ -278,7 +345,7 @@ it('maps every field of a service and asks for host ids of type 1 and service id
 
 	$rows = $backend->services(new NpcServicesController());
 
-	expect($rows[0])->toBe(array(
+	expect($rows[0])->toBe(array_merge(array(
 		'instance_name'                 => '',
 		'host_object_id'                => 11,
 		'notes'                         => 'snote',
@@ -295,34 +362,9 @@ it('maps every field of a service and asks for host ids of type 1 and service id
 		'display_name'                  => 'Display Load',
 		'local_graph_id'                => '88',
 		'service_object_id'             => 21,
-		'output'                        => 'out Load',
-		'long_output'                   => 'long Load',
-		'perfdata'                      => 'perf Load',
-		'current_state'                 => 2,
-		'has_been_checked'              => 1,
-		'state_type'                    => 1,
-		'current_check_attempt'         => 3,
-		'max_check_attempts'            => 4,
-		'last_check'                    => npcm_date(1767225600),
-		'next_check'                    => npcm_date(1767225900),
-		'last_state_change'             => npcm_date(1767225300),
-		'problem_has_been_acknowledged' => 0,
-		'acknowledgement_type'          => 1,
-		'scheduled_downtime_depth'      => 2,
-		'is_flapping'                   => 0,
-		'percent_state_change'          => 7.5,
-		'latency'                       => 0.75,
-		'execution_time'                => 1.5,
-		'notifications_enabled'         => 0,
-		'active_checks_enabled'         => 1,
-		'passive_checks_enabled'        => 0,
-		'event_handler_enabled'         => 1,
-		'flap_detection_enabled'        => 0,
-		'process_performance_data'      => 1,
-		'check_command'                 => 'check_http',
-		'event_handler'                 => 'handler',
+	), npcm_service_status('Load'), array(
 		'obsess_over_service'           => 0,
-	));
+	)));
 
 	expect($rows[1]['service_object_id'])->toBe(0);
 	expect($rows[1]['host_object_id'])->toBe(0);
@@ -747,44 +789,19 @@ it('maps every field of the members of servicegroups', function () {
 
 	expect(array_map(fn ($row) => $row['servicegroup_name'] . '/' . $row['host_name'] . '/' . $row['service_description'], $out))
 		->toBe(array('db/db1/MySQL', 'db/web1/Other', 'web/web1/HTTP', 'web/web1/Load'));
-	expect($out[2])->toBe(array(
+	expect($out[2])->toBe(array_merge(array(
 		'instance_name'                 => '',
 		'servicegroup_name'             => 'web',
 		'host_name'                     => 'web1',
 		'service_description'           => 'HTTP',
 		'service_object_id'             => 21,
-		'output'                        => 'out HTTP',
-		'long_output'                   => 'long HTTP',
-		'perfdata'                      => 'perf HTTP',
-		'current_state'                 => 2,
-		'has_been_checked'              => 1,
-		'state_type'                    => 1,
-		'current_check_attempt'         => 3,
-		'max_check_attempts'            => 4,
-		'last_check'                    => npcm_date(1767225600),
-		'next_check'                    => npcm_date(1767225900),
-		'last_state_change'             => npcm_date(1767225300),
-		'problem_has_been_acknowledged' => 0,
-		'acknowledgement_type'          => 1,
-		'scheduled_downtime_depth'      => 2,
-		'is_flapping'                   => 0,
-		'percent_state_change'          => 7.5,
-		'latency'                       => 0.75,
-		'execution_time'                => 1.5,
-		'notifications_enabled'         => 0,
-		'active_checks_enabled'         => 1,
-		'passive_checks_enabled'        => 0,
-		'event_handler_enabled'         => 1,
-		'flap_detection_enabled'        => 0,
-		'process_performance_data'      => 1,
-		'check_command'                 => 'check_http',
-		'event_handler'                 => 'handler',
+	), npcm_service_status('HTTP'), array(
 		'servicegroup_id'               => 41,
 		'instance_id'                   => 0,
 		'config_type'                   => 6,
 		'servicegroup_object_id'        => 41,
 		'alias'                         => 'Web Checks',
-	));
+	)));
 	expect($out[3]['service_object_id'])->toBe(0);
 
 	$query     = new NpcServicegroupsController();
@@ -1072,18 +1089,7 @@ it('gives a downtime, a hostgroup and a servicegroup that Cacti has no object fo
 });
 
 it('selects no group of the listing when the requested id is that of another group', function () {
-	[$backend] = npcm_backend(
-		array(
-			'hostgroups'    => array(array('a', 'A'), array('b', 'B')),
-			'hosts'         => array(array('h1', array('a', 'b'), 0, 1, '')),
-			'servicegroups' => array(array('x', 'X'), array('y', 'Y')),
-			'services'      => array(array_merge(npcm_service('h1', 'HTTP'), array(array('x', 'y')))),
-		),
-		array(
-			array('name1' => 'a', 'name2' => '', 'object_id' => 31), array('name1' => 'b', 'name2' => '', 'object_id' => 32),
-			array('name1' => 'x', 'name2' => '', 'object_id' => 41), array('name1' => 'y', 'name2' => '', 'object_id' => 42),
-		)
-	);
+	[$backend] = npcm_two_group_backend();
 
 	$query     = new NpcHostgroupsController();
 	$query->id = '32';
@@ -1198,18 +1204,7 @@ it('keeps the order of rows that compare equal and compares mixed values without
 });
 
 it('selects the second group of a listing when its id is requested', function () {
-	[$backend] = npcm_backend(
-		array(
-			'hostgroups'    => array(array('a', 'A'), array('b', 'B')),
-			'hosts'         => array(array('h1', array('a', 'b'), 0, 1, '')),
-			'servicegroups' => array(array('x', 'X'), array('y', 'Y')),
-			'services'      => array(array_merge(npcm_service('h1', 'HTTP'), array(array('x', 'y')))),
-		),
-		array(
-			array('name1' => 'a', 'name2' => '', 'object_id' => 31), array('name1' => 'b', 'name2' => '', 'object_id' => 32),
-			array('name1' => 'x', 'name2' => '', 'object_id' => 41), array('name1' => 'y', 'name2' => '', 'object_id' => 42),
-		)
-	);
+	[$backend] = npcm_two_group_backend();
 
 	$query     = new NpcServicegroupsController();
 	$query->id = '42';
