@@ -24,6 +24,8 @@
  *   notjson     200 with a body that is not JSON
  *   close       close the connection without reading the request
  *   trickle     a header announcing 100 bytes, then one byte every 50 ms
+ *   raw         the bytes of <dir>/body, exactly as they are, header included
+ *   delayed     as ok, but only after 0.6 seconds
  *
  * It runs until it is terminated.
  */
@@ -80,6 +82,11 @@ while (true) {
 			$body  = (string) file_get_contents(is_file($dir . '/body-' . $table) ? $dir . '/body-' . $table : $dir . '/body');
 			fwrite($client, sprintf("200 %11d\n", strlen($body)) . $body);
 			break;
+		case 'delayed':
+			usleep(600000);
+			$body = (string) file_get_contents($dir . '/body');
+			fwrite($client, sprintf("200 %11d\n", strlen($body)) . $body);
+			break;
 		case 'error':
 			$body = "Invalid GET request, no such table 'nosuch'\n";
 			fwrite($client, sprintf("404 %11d\n", strlen($body)) . $body);
@@ -104,6 +111,9 @@ while (true) {
 				usleep(50000);
 			}
 
+			break;
+		case 'raw':
+			fwrite($client, (string) file_get_contents($dir . '/body'));
 			break;
 		case 'notjson':
 			fwrite($client, sprintf("200 %11d\n", 8) . 'not json');

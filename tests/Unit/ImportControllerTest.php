@@ -13,73 +13,11 @@
  * api_device_save() that records its arguments.
  */
 
-beforeAll(function () {
-	npc_test_stub_cacti_includes();
-	require_once dirname(__DIR__, 2) . '/setup.php';
-	require_once dirname(__DIR__, 2) . '/controllers/controller.php';
-	npc_test_load(dirname(__DIR__, 2) . '/controllers/import.php');
+require_once __DIR__ . '/support/import-controller.php';
 
-	if (!function_exists('api_device_save')) {
-		function api_device_save(...$args) {
-			$GLOBALS['__test_device_saves'][] = $args;
-
-			return $GLOBALS['__test_device_id'];
-		}
-	}
-
-	if (!function_exists('general_header')) {
-		function general_header() {
-			print '[general_header]';
-		}
-	}
-
-	if (!function_exists('bottom_footer')) {
-		function bottom_footer() {
-			print '[bottom_footer]';
-		}
-	}
-});
-
-beforeEach(function () {
-	$GLOBALS['__test_db_calls']      = array();
-	$GLOBALS['__test_db_fetch_log']  = array();
-	$GLOBALS['__test_denied_realms'] = array();
-	$GLOBALS['__test_messages']      = array();
-	$GLOBALS['__test_device_saves']  = array();
-	$GLOBALS['__test_device_id']     = 40;
-	$GLOBALS['__test_config']        = array('default_template' => '2');
-
-	$GLOBALS['__test_db_results'] = array(
-		'db_fetch_assoc_prepared' => array(
-			'FROM npc_hoststatus' => array(
-				array('host_object_id' => 12, 'host_name' => 'web1', 'address' => '192.0.2.11', 'alias' => 'Web <one>'),
-				array('host_object_id' => 11, 'host_name' => 'db1', 'address' => '192.0.2.21', 'alias' => 'Database'),
-				array('host_object_id' => 13, 'host_name' => 'v6host', 'address' => '2001:db8::10', 'alias' => ''),
-				array('host_object_id' => 14, 'host_name' => 'twin', 'address' => '192.0.2.99', 'alias' => ''),
-				array('host_object_id' => 15, 'host_name' => 'mapped', 'address' => '192.0.2.50', 'alias' => ''),
-			),
-			'WHERE npc_host_object_id > ?' => array(array('npc_host_object_id' => 15)),
-			'FROM host_template'           => array(array('id' => 2, 'name' => 'Generic <SNMP>'), array('id' => 3, 'name' => 'Linux')),
-			'SELECT id, description'       => array(array('id' => 5, 'description' => 'core <v6>')),
-		),
-		'db_fetch_assoc' => array(
-			'SELECT id, hostname'          => array(
-				array('id' => 5, 'hostname' => '2001:DB8:0::10'),
-				array('id' => 6, 'hostname' => '192.0.2.99'),
-				array('id' => 7, 'hostname' => '192.0.2.99'),
-			),
-		),
-		'db_fetch_cell_prepared' => array(
-			'SELECT id FROM host_template'   => 3,
-			'SELECT name FROM host_template' => 'Linux',
-		),
-	);
-});
-
-afterEach(function () {
-	$_REQUEST = array();
-	$GLOBALS['__test_config'] = array();
-});
+beforeAll(fn () => npc_import_test_boot());
+beforeEach(fn () => npc_import_test_reset());
+afterEach(fn () => npc_import_test_clean());
 
 it('lists the unmapped Nagios hosts by name, escaped, with the device templates', function () {
 	$html = (new NpcImportController())->listHosts();
@@ -173,7 +111,9 @@ it('imports the confirmed hosts with the names and addresses Nagios has', functi
 	expect($import->location)->toBe(NpcImportController::PAGE);
 
 	expect($GLOBALS['__test_device_saves'])->toHaveCount(1);
-	expect(array_slice($GLOBALS['__test_device_saves'][0], 1, 3))->toBe(array(3, 'db1', '192.0.2.21'));
+	$saved = $GLOBALS['__test_device_saves'][0];
+
+	expect(array($saved['device_template_id'], $saved['description'], $saved['hostname']))->toBe(array(3, 'db1', '192.0.2.21'));
 
 	$maps = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => strpos($call['sql'], 'UPDATE host') !== false));
 

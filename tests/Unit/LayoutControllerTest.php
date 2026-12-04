@@ -14,22 +14,11 @@ beforeAll(function () {
 	require_once dirname(__DIR__, 2) . '/setup.php';
 	require_once dirname(__DIR__, 2) . '/controllers/controller.php';
 	npc_test_load(dirname(__DIR__, 2) . '/controllers/layout.php');
+	require_once __DIR__ . '/support/cacti-stubs.php';
+});
 
-	if (!function_exists('general_header')) {
-		function general_header() {
-		}
-	}
-
-	if (!function_exists('bottom_footer')) {
-		function bottom_footer() {
-		}
-	}
-
-	if (!function_exists('csrf_get_tokens')) {
-		function csrf_get_tokens() {
-			return 'token';
-		}
-	}
+beforeEach(function () {
+	$GLOBALS['__test_denied_realms'] = array();
 });
 
 afterEach(function () {
