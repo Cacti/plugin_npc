@@ -18,3 +18,9 @@ test('controllers/controller.php passes explicit escape parameter to fputcsv()',
 	expect($src)->not->toMatch('/fputcsv\([^,]+,[^,]+,[^,]+,[^,)]+\)/');
 	expect($src)->toContain("fputcsv(\$outstream, \$row, ',', '\"', '\\\\');");
 });
+
+test('tests/E2E/support/server.php does not call deprecated curl_close()', function () {
+	$src = (string) file_get_contents(dirname(__DIR__, 2) . '/tests/E2E/support/server.php');
+
+	expect($src)->not->toMatch('/\bcurl_close\s*\(/');
+});

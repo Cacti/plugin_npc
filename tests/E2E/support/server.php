@@ -132,7 +132,6 @@ if (!function_exists('npc_server_url_path')) {
 		$response = (string) curl_exec($curl);
 		$status   = curl_getinfo($curl, CURLINFO_HTTP_CODE);
 		$split    = (int) curl_getinfo($curl, CURLINFO_HEADER_SIZE);
-		curl_close($curl);
 
 		$head = substr($response, 0, $split);
 
