@@ -5,6 +5,9 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Remove the unused Controller::csvOutput() method, which read an undefined
+  variable and passed fputcsv() no escape argument (deprecated in PHP 8.4), and drop the
+  curl_close() call that PHP 8.5 deprecates from the end-to-end test server helper
 * issue: Send a ticked Sticky box of the Acknowledge Problem command as type 2, the
   sticky acknowledgement of Nagios Core, which reads 1 as a normal acknowledgement
 * feature: Add an Import tab that lists the Nagios hosts not in Cacti and, after a
