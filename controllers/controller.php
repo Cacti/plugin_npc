@@ -381,7 +381,7 @@ class Controller {
         $outstream = fopen('php://output','w');
 
         foreach( $test_data as $row ) {
-            fputcsv($outstream, $row, ',', '"');
+            fputcsv($outstream, $row, ',', '"', '\\');
         }
 
         fclose($outstream);
