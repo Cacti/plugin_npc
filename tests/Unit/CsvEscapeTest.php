@@ -12,11 +12,12 @@
  +-------------------------------------------------------------------------+
 */
 
-test('controllers/controller.php passes explicit escape parameter to fputcsv()', function () {
+test('NpcController has no csvOutput() method', function () {
+	// csvOutput() looped over an undefined variable, had no callers and was
+	// not reachable through npc.php's action allowlist, so it was removed.
 	$src = (string) file_get_contents(dirname(__DIR__, 2) . '/controllers/controller.php');
 
-	expect($src)->not->toMatch('/fputcsv\([^,]+,[^,]+,[^,]+,[^,)]+\)/');
-	expect($src)->toContain("fputcsv(\$outstream, \$row, ',', '\"', '\\\\');");
+	expect($src)->not->toMatch('/function\s+csvOutput\s*\(/');
 });
 
 test('tests/E2E/support/server.php does not call deprecated curl_close()', function () {
