@@ -16,7 +16,7 @@ When generating code for this repository:
 - **PHP**: Compatible with Cacti 1.2.x supported versions
 - **Platform**: Cacti Plugin Architecture ("Nagios Plugin for Cacti" - full Nagios UI replacement)
 - **Database**: MySQL/MariaDB (large Nagios-derived schema)
-- **Frontend**: ExtJS-based UI components
+- **Frontend**: Cacti-native jQuery UI (`js/npc.js`); ExtJS was removed and must not be reintroduced (`tests/Security/NoExtJSDependencyTest.php`)
 
 ### Key Dependencies
 - Cacti core framework (`api_plugin_*`, `db_*`)
@@ -27,7 +27,7 @@ When generating code for this repository:
 ```
 npc/                     # Repository root (install to plugins/npc/ in Cacti)
 ├── controllers/         # Request/action controllers
-├── css/ js/             # Frontend assets (ExtJS-based UI)
+├── css/ js/             # Frontend assets (jQuery UI, js/npc.js)
 ├── lib/                 # Command class and supporting library code
 ├── locales/             # Internationalization files
 ├── models/              # Data model helpers
