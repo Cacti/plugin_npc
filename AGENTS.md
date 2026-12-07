@@ -64,6 +64,11 @@ All tables use the **unprefixed `npc_` family** (not `plugin_npc_`), mirroring t
 ### File Headers
 PHP files in this plugin carry a Nagios-Plugin-for-Cacti specific header crediting the original author (Billy Gunn) in addition to the standard Cacti GPL v2 header block — preserve both attributions when editing existing files; use the standard Cacti GPL v2 header for new files.
 
+### JavaScript
+
+- Use jQuery for all JavaScript DOM selection and manipulation, and always reference it through the `$` alias, for example `$('#id')`, `$('.class').addClass('active')`, and `$(document).on('click', '.selector', handler)`.
+- Do not use native DOM APIs to select or manipulate elements (`document.getElementById()`, `document.querySelector()`/`querySelectorAll()`, `getElementsByClassName()`, `innerHTML`, `classList`, `element.style`, `addEventListener()`, and similar), and do not write the long-form `jQuery(...)` in place of `$`.
+
 ## Security Standards
 
 ### External Command Execution
