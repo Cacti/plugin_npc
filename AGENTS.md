@@ -1,11 +1,11 @@
-# GitHub Copilot Instructions
+# AI Coding Agent Instructions
 
 ## Priority Guidelines
 
 When generating code for this repository:
 
 1. **Version Compatibility**: This is a Cacti plugin (`npc`, version 3.1) targeting Cacti 1.2.1+. **The plugin README explicitly warns this is a fresh port of a 10-year-old Cacti plugin and should be treated as non-production quality until further migration testing is done** — be conservative and flag risky legacy patterns rather than assuming they are correct.
-2. **Context Files**: Prioritize patterns and standards defined in this file (`.github/copilot-instructions.md`)
+2. **Context Files**: Prioritize patterns and standards defined in this file (`AGENTS.md`)
 3. **Codebase Patterns**: When context files don't provide specific guidance, scan the codebase for established patterns
 4. **Architectural Consistency**: Maintain plugin-based architecture extending Cacti core
 5. **Code Quality**: Prioritize security, maintainability, and compatibility in all generated code
@@ -16,7 +16,7 @@ When generating code for this repository:
 - **PHP**: Compatible with Cacti 1.2.x supported versions
 - **Platform**: Cacti Plugin Architecture ("Nagios Plugin for Cacti" - full Nagios UI replacement)
 - **Database**: MySQL/MariaDB (large Nagios-derived schema)
-- **Frontend**: ExtJS-based UI components
+- **Frontend**: Cacti-native jQuery UI (`js/npc.js`); ExtJS was removed and must not be reintroduced (`tests/Security/NoExtJSDependencyTest.php`)
 
 ### Key Dependencies
 - Cacti core framework (`api_plugin_*`, `db_*`)
@@ -27,7 +27,7 @@ When generating code for this repository:
 ```
 npc/                     # Repository root (install to plugins/npc/ in Cacti)
 ├── controllers/         # Request/action controllers
-├── css/ js/             # Frontend assets (ExtJS-based UI)
+├── css/ js/             # Frontend assets (jQuery UI, js/npc.js)
 ├── lib/                 # Command class and supporting library code
 ├── locales/             # Internationalization files
 ├── models/              # Data model helpers
@@ -63,6 +63,11 @@ All tables use the **unprefixed `npc_` family** (not `plugin_npc_`), mirroring t
 
 ### File Headers
 PHP files in this plugin carry a Nagios-Plugin-for-Cacti specific header crediting the original author (Billy Gunn) in addition to the standard Cacti GPL v2 header block — preserve both attributions when editing existing files; use the standard Cacti GPL v2 header for new files.
+
+### JavaScript
+
+- Use jQuery for all JavaScript DOM selection and manipulation, and always reference it through the `$` alias, for example `$('#id')`, `$('.class').addClass('active')`, and `$(document).on('click', '.selector', handler)`.
+- Do not use native DOM APIs to select or manipulate elements (`document.getElementById()`, `document.querySelector()`/`querySelectorAll()`, `getElementsByClassName()`, `innerHTML`, `classList`, `element.style`, `addEventListener()`, and similar), and do not write the long-form `jQuery(...)` in place of `$`.
 
 ## Security Standards
 
