@@ -3,6 +3,7 @@
         "top_graph_header.php"
     ],
     "expected": [
+        "AGENTS.md",
         "CHANGELOG.md",
         "INFO",
         "LICENSE",
