@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-03 02:04+0000\n"
+"POT-Creation-Date: 2026-12-10 19:44-0500\n"
 "PO-Revision-Date: 2026-11-25 10:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Korean <https://translate.cacti.net/projects/cacti/npc/ko/>\n"
@@ -25,6 +25,16 @@ msgstr "데이터 입력 방법을 생성할 권한이 없습니다."
 #: controllers/cacti.php controllers/import.php setup.php
 msgid "None"
 msgstr "없음"
+
+#: controllers/controller.php
+#, fuzzy
+#| msgid "You do not have permission to execute this command."
+msgid "You do not have permission to change graph mappings."
+msgstr "이 명령을 실행할 권한이 없습니다."
+
+#: controllers/controller.php
+msgid "The graph does not exist or you may not view it."
+msgstr ""
 
 #: controllers/controller.php
 #, php-format
@@ -499,14 +509,21 @@ msgstr "Nagios 명령 파일 경로는 콘솔-> 설정-> NPC에서 설정해야�
 msgid "The Livestatus address must be set under console->Settings->NPC"
 msgstr "Nagios 명령 파일 경로는 콘솔-> 설정-> NPC에서 설정해야합니다"
 
+#: includes/backend.php
+msgid "The command could not be sent to Livestatus. The Cacti log has the details."
+msgstr ""
+
 #: nagioscmd.php
-#, php-format
-msgid "%s is not a valid command."
+msgid "The Nagios command file does not exist. The Cacti log names the path."
+msgstr ""
+
+#: nagioscmd.php
+msgid "The Nagios command file must be readable and writable by the web server user. The Cacti log names the path."
 msgstr ""
 
 #: nagioscmd.php
 #, php-format
-msgid "Command %s is not yet implemented."
+msgid "%s is not a valid command."
 msgstr ""
 
 #: nagioscmd.php
@@ -534,6 +551,18 @@ msgstr ""
 msgid "%s contains characters that are not allowed or is too long."
 msgstr ""
 
+#: nagioscmd.php
+#, fuzzy
+#| msgid "Allow commands to be written to the Nagios command file."
+msgid "The command could not be written to the Nagios command file. The Cacti log has the details."
+msgstr "Nagios 명령 파일에 명령을 쓸 수 있습니다."
+
+#: npc.php
+#, fuzzy
+#| msgid "Invalid module requested."
+msgid "Invalid request parameter."
+msgstr "잘못된 모듈이 요청되었습니다."
+
 #: npc.php
 msgid "Invalid module requested."
 msgstr "잘못된 모듈이 요청되었습니다."
@@ -551,8 +580,7 @@ msgid "Controller not found."
 msgstr "컨트롤러를 찾을 수 없습니다."
 
 #: npc.php
-#, php-format
-msgid "The Livestatus request failed: %s"
+msgid "The Livestatus request failed. The Cacti log has the details."
 msgstr ""
 
 #: setup.php
@@ -620,7 +648,7 @@ msgid "Livestatus Address"
 msgstr ""
 
 #: setup.php
-msgid "The Livestatus Unix socket, for example /var/cache/naemon/live, or host:port of a Livestatus TCP listener, for example 192.0.2.10:6557 or [2001:db8::10]:6557."
+msgid "The Livestatus Unix socket, for example /var/cache/naemon/live, or host:port of a Livestatus TCP listener, for example 192.0.2.10:6557 or [2001:db8::10]:6557. Livestatus over TCP has no authentication or encryption and carries the Nagios commands in clear text, so limit the listener to this Cacti server."
 msgstr ""
 
 #: setup.php
@@ -716,9 +744,6 @@ msgstr "로깅 수준"
 #: setup.php
 msgid "The level of detail you want sent to the Cacti log file. WARNING: Leaving in DEBUG will quickly fill the cacti log."
 msgstr "Cacti 로그 파일에 기록할 세부 수준입니다. 경고: DEBUG 상태로 두면 Cacti 로그가 빠르게 가득 찹니다."
-
-#~ msgid "Allow commands to be written to the Nagios command file."
-#~ msgstr "Nagios 명령 파일에 명령을 쓸 수 있습니다."
 
 #~ msgid "FATAL: Unable to make NPC Connection"
 #~ msgstr "치명적 : NPC 연결을 할 수 없음"
