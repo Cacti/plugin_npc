@@ -5,6 +5,21 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue#86: Remove the dispatcher actions that take a single value or return a PHP
+  array (hosts and services getPerfData, getPerfHistory, getAck, getLastComment,
+  getHostIcon, inDowntime, scheduledDowntime, downtimeHistory, getHostList,
+  getHostgroups, getServicegroups, processInfo and getHostnames); over HTTP they
+  ended in a PHP error or answered "Array"
+* issue#86: Refuse a request value sent as an array (p_*, start, limit, sort, dir,
+  module) with HTTP 400 before any of them is read
+* issue#86: Answer the downtime trigger list with an empty list when no downtime is
+  scheduled instead of ending in a PHP error
+* issue#86: Count the unmapped hosts of each hostgroup once in the host import
+  hostgroup list, through the selected data source; it read a key that is never
+  returned and listed one entry per member host
+* issue#86: Send JSON responses as application/json and the host import and hash
+  responses as text/plain; only the frame and the import screens are text/html
+
 * issue: Remove the unused Controller::csvOutput() method, which read an undefined
   variable and passed fputcsv() no escape argument (deprecated in PHP 8.4), and drop the
   curl_close() call that PHP 8.5 deprecates from the end-to-end test server helper

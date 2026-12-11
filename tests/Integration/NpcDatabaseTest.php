@@ -434,3 +434,46 @@ it('gives the status screens the attempts, state duration and mapped graph from 
 	expect($service['state_duration'])->toBeGreaterThanOrEqual(86400)->toBeLessThan(86460);
 	expect((int) $service['local_graph_id'])->toBe(72);
 });
+
+it('counts the hosts of each hostgroup that are not mapped to a Cacti device', function () {
+	$pdo = $GLOBALS['npc_db'];
+	npc_algorithm_fixture($pdo);
+	npc_test_load(dirname(__DIR__, 2) . '/controllers/sync.php');
+
+	npc_db_insert($pdo, 'object', [19904, 199, 1, 'unmapped-host', '']);
+	npc_db_insert($pdo, 'host', [199, 1, 19904, 'unmapped']);
+	$pdo->exec('INSERT INTO npc_hoststatus (instance_id, host_object_id, current_state, has_been_checked) VALUES (199, 19904, 0, 1)');
+
+	foreach ([[19905, 'group-a', [19900, 19904]], [19906, 'group-b', [19904]]] as [$id, $name, $members]) {
+		npc_db_insert($pdo, 'object', [$id, 199, 3, $name, '']);
+		npc_db_insert($pdo, 'hostgroup', [$id, 199, 1, $id, $name . ' alias']);
+
+		foreach ($members as $member) {
+			npc_db_insert($pdo, 'hostgroup_member', [199, $id, $member]);
+		}
+	}
+
+	$pdo->exec("INSERT INTO host (description, hostname, npc_host_object_id) VALUES ('mapped device', '192.0.2.99', 19900)");
+
+	$response = json_decode((new NpcSyncController())->listHostgroups(), true);
+
+	expect($response['data'])->toBe(array(
+		array('alias' => 'group-a alias', 'members' => 1),
+		array('alias' => 'group-b alias', 'members' => 1),
+	));
+});
+
+it('lists the scheduled downtime a new downtime can be triggered by', function () {
+	$pdo = $GLOBALS['npc_db'];
+	$controller = new NpcDowntimeController();
+
+	expect(json_decode($controller->getTriggeredByCombo(), true))->toBe(array('totalCount' => 0, 'data' => array()));
+
+	npc_algorithm_fixture($pdo);
+	$GLOBALS['__test_config'] += array('npc_date_format' => 'Y-m-d', 'npc_time_format' => 'H:i');
+	$pdo->exec("INSERT INTO npc_scheduleddowntime (instance_id, object_id, internal_downtime_id, scheduled_start_time, scheduled_end_time) VALUES (199, 19901, 7, '2026-03-01 10:30:00', '2026-03-01 11:30:00')");
+
+	expect(json_decode((new NpcDowntimeController())->getTriggeredByCombo(), true)['data'])->toBe(array(
+		array('name' => 'algorithm-host: Load - Starting @ 2026-03-01 10:30', 'value' => 7),
+	));
+});

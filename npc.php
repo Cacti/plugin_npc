@@ -20,24 +20,48 @@ chdir('../../');
 require_once('include/auth.php');
 
 /* Allowlisted modules and their permitted actions. Prevents path traversal
-   via the module parameter and arbitrary method invocation via action. */
+   via the module parameter and arbitrary method invocation via action. Every
+   action takes the request parameter array and returns its response text;
+   the controller helpers that take single values or return PHP arrays are
+   only called by other controllers and the command line scripts. */
 $allowed_modules = array(
 	'layout'        => array('drawFrame'),
-	'hosts'         => array('getHosts', 'getStateInfo', 'summary', 'getPerfData', 'getMappedGraph', 'setMappedGraph'),
-	'services'      => array('getServices', 'getStateInfo', 'summary', 'getPerfData', 'getPerfHistory', 'getMappedGraph', 'setMappedGraph'),
-	'hostgroups'    => array('getHostgroupHostStatus', 'getHostgroupServiceStatus', 'getOverview', 'getHosts', 'getHostList', 'getHostgroups'),
-	'servicegroups' => array('getHostStatusPortlet', 'getServicegroupServiceStatus', 'getOverview', 'getHostSummary', 'getServices', 'getServicegroups'),
-	'comments'      => array('getAck', 'getLastComment', 'getComments', 'getHostComments', 'getServiceComments', 'deleteAllHostComments', 'deleteAllServiceComments', 'getHostIcon'),
-	'downtime'      => array('getDowntime', 'getHostDowntime', 'getServiceDowntime', 'inDowntime', 'getTriggeredByCombo', 'scheduledDowntime', 'downtimeHistory'),
+	'hosts'         => array('getHosts', 'getStateInfo', 'summary', 'getMappedGraph', 'setMappedGraph'),
+	'services'      => array('getServices', 'getStateInfo', 'summary', 'getMappedGraph', 'setMappedGraph'),
+	'hostgroups'    => array('getHostgroupHostStatus', 'getHostgroupServiceStatus', 'getOverview', 'getHosts'),
+	'servicegroups' => array('getHostStatusPortlet', 'getServicegroupServiceStatus', 'getOverview', 'getHostSummary', 'getServices'),
+	'comments'      => array('getComments', 'getHostComments', 'getServiceComments', 'deleteAllHostComments', 'deleteAllServiceComments'),
+	'downtime'      => array('getDowntime', 'getHostDowntime', 'getServiceDowntime', 'getTriggeredByCombo'),
 	'notifications' => array('getNotifications'),
 	'logentries'    => array('getLogs'),
 	'statehistory'  => array('getStateHistory'),
-	'nagios'        => array('getProgramStatus', 'getProcessInfoGrid', 'processInfo', 'command', 'checkPerf'),
+	'nagios'        => array('getProgramStatus', 'getProcessInfoGrid', 'command', 'checkPerf'),
 	'settings'      => array('save'),
-	'cacti'         => array('getHostTemplates', 'getHostnames', 'addDataInputMethod', 'generateHash', 'getGraphList'),
+	'cacti'         => array('getHostTemplates', 'addDataInputMethod', 'generateHash', 'getGraphList'),
 	'sync'          => array('import', 'getHosts', 'listHostgroups'),
 	'import'        => array('confirm', 'save'),
 );
+
+/* The type of each response; every other action answers with JSON. */
+$response_types = array(
+	'layout'   => array('drawFrame' => 'text/html'),
+	'import'   => array('confirm' => 'text/html', 'save' => 'text/html'),
+	'sync'     => array('import' => 'text/plain'),
+	'settings' => array('save' => 'text/plain'),
+	'cacti'    => array('generateHash' => 'text/plain'),
+);
+
+/* Every request value the dispatcher reads is a single value. A value sent
+   as an array (name[]=...) is refused before any of them is read. */
+foreach ($_REQUEST as $key => $value) {
+	if (is_array($value) && (in_array($key, array('module', 'action', 'start', 'limit', 'sort', 'dir'), true) || preg_match('/^p_/', $key))) {
+		cacti_log('SECURITY: NPC rejected an array value for the request parameter ' . preg_replace('/[^a-zA-Z0-9_]/', '', $key), false, 'NPC');
+		http_response_code(400);
+		header('Content-Type: application/json; charset=UTF-8');
+		print json_encode(array('success' => false, 'msg' => __('Invalid request parameter.', 'npc')));
+		exit;
+	}
+}
 
 $module = 'layout';
 $action = 'drawFrame';
@@ -90,6 +114,7 @@ if (isset($post_only[$module]) && in_array($action, $post_only[$module], true)
 	cacti_log('SECURITY: NPC rejected non-POST request for ' . $module . '/' . $action, false, 'NPC');
 	http_response_code(405);
 	header('Allow: POST');
+	header('Content-Type: application/json; charset=UTF-8');
 	print json_encode(array('success' => false, 'msg' => __('This action requires a POST request.', 'npc')));
 	exit;
 }
@@ -178,12 +203,19 @@ if (isset($obj->start) && isset($obj->limit) && $obj->limit > 0) {
 
 /* A Livestatus backend that cannot be reached answers every request with an
    error the screens can show, instead of an empty page. */
+header('Content-Type: ' . ($response_types[$module][$action] ?? 'application/json') . '; charset=UTF-8');
+
 try {
 	$out = $obj->$action($params);
 } catch (NpcLivestatusException $e) {
 	cacti_log('ERROR: NPC Livestatus request for ' . $module . '/' . $action . ' failed: ' . $e->getMessage(), false, 'NPC');
 
 	http_response_code(502);
+
+	if (!headers_sent()) {
+		header('Content-Type: application/json; charset=UTF-8');
+	}
+
 	$out = json_encode(array('success' => false, 'msg' => __('The Livestatus request failed: %s', $e->getMessage(), 'npc')));
 }
 

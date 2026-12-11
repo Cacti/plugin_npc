@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-03 02:04+0000\n"
+"POT-Creation-Date: 2026-12-10 19:19-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -469,11 +469,6 @@ msgstr ""
 
 #: nagioscmd.php
 #, php-format
-msgid "Command %s is not yet implemented."
-msgstr ""
-
-#: nagioscmd.php
-#, php-format
 msgid "Missing required parameter: %s"
 msgstr ""
 
@@ -495,6 +490,10 @@ msgstr ""
 #: nagioscmd.php
 #, php-format
 msgid "%s contains characters that are not allowed or is too long."
+msgstr ""
+
+#: npc.php
+msgid "Invalid request parameter."
 msgstr ""
 
 #: npc.php

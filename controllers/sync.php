@@ -202,25 +202,31 @@ class NpcSyncController extends Controller {
      */
     function listHostgroups() {
 
-        $output = array();
+        $output  = array();
+        $counted = array();
 
-	$hgc = new NpcHostgroupsController();
-        $results = $hgc->getHostgroups();
+        $hgc = new NpcHostgroupsController();
+        $cc  = new NpcCactiController();
 
-        $i = 0;
-	$cc = new NpcCactiController();
-        foreach($results as $hostgroup) {
-            $output[$i]['alias'] = $results[$i]['alias'];
-            $output[$i]['members'] = 0;
-            foreach ($results[$i]['Hoststatus'] as $host) {
-                if (!$cc->isMapped($host['host_object_id'])) {
-                    $output[$i]['members']++;
+        /* The backend returns one row per hostgroup member. */
+        foreach (npc_backend()->hostgroups($hgc) as $row) {
+            $group = $row['hostgroup_object_id'];
+            $host  = $row['host_object_id'];
+
+            if (!isset($output[$group])) {
+                $output[$group] = array('alias' => $row['alias'], 'members' => 0);
+            }
+
+            if (!isset($counted[$group][$host])) {
+                $counted[$group][$host] = true;
+
+                if (!$cc->isMapped($host)) {
+                    $output[$group]['members']++;
                 }
             }
-            $i++;
         }
 
-        return($this->jsonOutput($output));
+        return($this->jsonOutput(array_values($output)));
     }
 
     /**

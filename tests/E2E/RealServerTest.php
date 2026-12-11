@@ -410,11 +410,53 @@ it('rejects dispatcher actions that were removed', function (string $module, str
 	expect($response['status'])->toBe(302);
 	expect($response['body'])->toBe('');
 })->with(array(
-	'setting lookup' => array('cacti', 'getSetting'),
-	'mapped check'   => array('cacti', 'isMapped'),
-	'host mapping'   => array('cacti', 'mapHost'),
-	'user settings'  => array('settings', 'getSettings'),
-	'address check'  => array('sync', 'checkHostExists'),
+	'setting lookup'        => array('cacti', 'getSetting'),
+	'mapped check'          => array('cacti', 'isMapped'),
+	'host mapping'          => array('cacti', 'mapHost'),
+	'user settings'         => array('settings', 'getSettings'),
+	'address check'         => array('sync', 'checkHostExists'),
+	'host perfdata'         => array('hosts', 'getPerfData'),
+	'service perfdata'      => array('services', 'getPerfData'),
+	'perfdata history'      => array('services', 'getPerfHistory'),
+	'acknowledgement text'  => array('comments', 'getAck'),
+	'last comment text'     => array('comments', 'getLastComment'),
+	'host icon'             => array('comments', 'getHostIcon'),
+	'downtime check'        => array('downtime', 'inDowntime'),
+	'scheduled downtime'    => array('downtime', 'scheduledDowntime'),
+	'downtime history'      => array('downtime', 'downtimeHistory'),
+	'hostgroup host rows'   => array('hostgroups', 'getHostList'),
+	'hostgroup rows'        => array('hostgroups', 'getHostgroups'),
+	'servicegroup rows'     => array('servicegroups', 'getServicegroups'),
+	'process info rows'     => array('nagios', 'processInfo'),
+	'device host names'     => array('cacti', 'getHostnames'),
+));
+
+it('refuses a request value sent as an array', function (array $fields) {
+	$response = npc_rs_request('admin', 'GET', $fields + array('module' => 'hosts', 'action' => 'getHosts'));
+
+	expect($response['status'])->toBe(400);
+	expect($response['type'])->toBe('application/json');
+	expect(npc_rs_json($response))->toBe(array('success' => false, 'msg' => 'Invalid request parameter.'));
+})->with(array(
+	'request property' => array(array('p_id' => array('1', '2'))),
+	'first row'        => array(array('start' => array('0'))),
+	'row count'        => array(array('limit' => array('10'))),
+	'sort field'       => array(array('sort' => array('host_name'))),
+	'sort direction'   => array(array('dir' => array('ASC'))),
+	'module'           => array(array('module' => array('hosts'))),
+));
+
+it('sends each response with its own content type', function (array $fields, string $type) {
+	$response = npc_rs_request('admin', 'GET', $fields);
+
+	expect($response['status'])->toBe(200);
+	expect($response['type'])->toBe($type);
+})->with(array(
+	'listing'         => array(array('module' => 'hosts', 'action' => 'getHosts'), 'application/json'),
+	'trigger list'    => array(array('module' => 'downtime', 'action' => 'getTriggeredByCombo'), 'application/json'),
+	'import groups'   => array(array('module' => 'sync', 'action' => 'listHostgroups'), 'application/json'),
+	'frame'           => array(array('module' => 'layout', 'action' => 'drawFrame'), 'text/html'),
+	'hash'            => array(array('module' => 'cacti', 'action' => 'generateHash'), 'text/plain'),
 ));
 
 it('creates a data input method only for a user with the data input realm', function (string $user, bool $allowed) {
