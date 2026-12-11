@@ -388,7 +388,7 @@ class Controller {
             return json_encode(array('success' => false, 'msg' => __('You do not have permission to change graph mappings.', 'npc')));
         }
 
-        if ($local_graph_id > 0 && !is_graph_allowed($local_graph_id)) {
+        if ($local_graph_id < 0 || ($local_graph_id > 0 && !is_graph_allowed($local_graph_id))) {
             return json_encode(array('success' => false, 'msg' => __('The graph does not exist or you may not view it.', 'npc')));
         }
 

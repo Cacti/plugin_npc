@@ -131,6 +131,16 @@ it('writes the logged-in user as the author instead of the author in the request
 	expect(preg_replace('/^\[\d+\] /', '', trim(file_get_contents($file))))->toBe('ADD_HOST_COMMENT;web1;1;' . $username . ';checked');
 })->with(array('operator', 'true', 'false'));
 
+it('sends a cleared checkbox as 0', function () {
+	$file = sys_get_temp_dir() . '/npc-cmd-' . uniqid();
+	file_put_contents($file, '');
+	$GLOBALS['__test_config'] = array('npc_nagios_commands' => '1', 'npc_nagios_cmd_path' => $file);
+
+	(new NpcNagiosController())->command(array('command' => 'ADD_HOST_COMMENT', 'host_name' => 'web1', 'persistent' => 'false', 'author' => 'ann', 'comment' => 'checked'));
+
+	expect(preg_replace('/^\[\d+\] /', '', trim(file_get_contents($file))))->toBe('ADD_HOST_COMMENT;web1;0;ann;checked');
+});
+
 it('logs the path of a command file the web server cannot use and does not show it', function () {
 	$file = sys_get_temp_dir() . '/npc-cmd-' . uniqid();
 	file_put_contents($file, '');

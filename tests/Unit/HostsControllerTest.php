@@ -59,6 +59,7 @@ it('changes a host graph mapping only with the devices realm and a graph the use
 })->with(array(
 	'no devices realm'     => array(array('host.php'), array(), 5, 'You do not have permission to change graph mappings.'),
 	'graph not viewable'   => array(array(), array(5), 5, 'The graph does not exist or you may not view it.'),
+	'negative graph id'    => array(array(), array(), -3, 'The graph does not exist or you may not view it.'),
 	'mapping removed'      => array(array(), array(0), 0, null),
 	'viewable graph'       => array(array(), array(), 5, null),
 ));

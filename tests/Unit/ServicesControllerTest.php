@@ -21,13 +21,13 @@ beforeEach(function () {
 	$GLOBALS['__test_db_fetch_log'] = array();
 });
 
-it('refuses a service graph mapping to a user without the devices realm or the graph', function (array $realms, array $graphs, string $refusal) {
+it('refuses a service graph mapping to a user without the devices realm or the graph', function (array $realms, array $graphs, string $refusal, string $graph = '8') {
 	$GLOBALS['__test_denied_realms'] = $realms;
 	$GLOBALS['__test_denied_graphs'] = $graphs;
 	$GLOBALS['__test_db_calls']      = array();
 
 	try {
-		$out = json_decode((new NpcServicesController())->setMappedGraph(array('object_id' => '30', 'local_graph_id' => '8')), true);
+		$out = json_decode((new NpcServicesController())->setMappedGraph(array('object_id' => '30', 'local_graph_id' => $graph)), true);
 	} finally {
 		$GLOBALS['__test_denied_realms'] = array();
 		$GLOBALS['__test_denied_graphs'] = array();
@@ -38,6 +38,7 @@ it('refuses a service graph mapping to a user without the devices realm or the g
 })->with(array(
 	'no devices realm'   => array(array('host.php'), array(), 'You do not have permission to change graph mappings.'),
 	'graph not viewable' => array(array(), array(8), 'The graph does not exist or you may not view it.'),
+	'negative graph id'  => array(array(), array(), 'The graph does not exist or you may not view it.', '-8'),
 ));
 
 it('does not join the hostgroup tables when no hostgroup filter is set', function () {
