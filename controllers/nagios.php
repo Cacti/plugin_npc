@@ -189,13 +189,16 @@ class NpcNagiosController extends Controller {
 			if (isset($params[$k])) {
 				$value = $params[$k];
 
-				/* Checkboxes from EXT come as a string of either "true" or "false". */
-				if ($value == 'true') {
-					$value = 1;
-				}
+				/* Checkboxes come as a string of either "true" or "false"; only flags
+				   are converted, never text such as an author or a host name. */
+				if (($v['type'] ?? '') === 'boolean') {
+					if ($value == 'true') {
+						$value = 1;
+					}
 
-				if ($value == 'false') {
-					$value = 0;
+					if ($value == 'false') {
+						$value = 0;
+					}
 				}
 
 				if ($k == 'comment') {

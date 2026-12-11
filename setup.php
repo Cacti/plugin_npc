@@ -99,6 +99,26 @@ function npc_page_head() {
 }
 
 /**
+ * Remove the host import address cache of versions before 4.0.
+ *
+ * It was cache/npc_address_cache.json in the Cacti directory, which a web
+ * server can serve without a login. The import now writes
+ * cache/npc_address_cache.php, so the old file is removed on upgrade whether
+ * or not an import runs again.
+ *
+ * @return void
+ */
+function npc_upgrade_remove_legacy_cache() {
+	global $config;
+
+	$legacy = $config['base_path'] . '/cache/npc_address_cache.json';
+
+	if ((file_exists($legacy) || is_link($legacy)) && !@unlink($legacy)) {
+		cacti_log('WARNING: NPC could not remove the old host import address cache ' . $legacy . '; delete it, a web server may serve it', false, 'NPC');
+	}
+}
+
+/**
  * Register the command realms on upgrade.
  *
  * Cacti accepts realm registrations only from a function whose name says
@@ -396,6 +416,9 @@ function npc_config_settings() {
 
 			// Register the realms later versions added
 			npc_upgrade_realms();
+
+			// 4.0 keeps the import address map where a web server cannot serve it
+			npc_upgrade_remove_legacy_cache();
 
 			// Reset stored cookie values.
 			db_execute('DELETE FROM npc_settings');

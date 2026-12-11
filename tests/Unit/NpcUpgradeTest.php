@@ -35,7 +35,9 @@ it('runs the schema upgrade and prune, then updates plugin_config on a version d
 	$restore = $GLOBALS['config']['base_path'];
 	$base    = sys_get_temp_dir() . '/npc-upg-' . uniqid();
 	mkdir($base . '/plugins/npc', 0777, true);
+	mkdir($base . '/cache', 0777, true);
 	file_put_contents($base . '/plugins/npc/INFO', "[info]\nversion = 9.9.9\nname = npc\nauthor = x\n");
+	file_put_contents($base . '/cache/npc_address_cache.json', '{"version":2}');
 	$GLOBALS['config']['base_path'] = $base;
 
 	try {
@@ -43,6 +45,9 @@ it('runs the schema upgrade and prune, then updates plugin_config on a version d
 	} finally {
 		$GLOBALS['config']['base_path'] = $restore;
 	}
+
+	/* The address cache of earlier versions goes even if no import runs again */
+	expect(file_exists($base . '/cache/npc_address_cache.json'))->toBeFalse();
 
 	$updates = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
 		return stripos($call['sql'], 'UPDATE plugin_config') !== false;
@@ -52,6 +57,25 @@ it('runs the schema upgrade and prune, then updates plugin_config on a version d
 	expect($updates[0]['fn'])->toBe('db_execute_prepared');
 	expect($updates[0]['sql'])->not->toContain('9.9.9');
 	expect($updates[0]['params'])->toBe(['9.9.9', 'npc']);
+});
+
+it('logs an old address cache the upgrade cannot remove', function () {
+	$restore = $GLOBALS['config']['base_path'];
+	$base    = sys_get_temp_dir() . '/npc-upg-' . uniqid();
+	mkdir($base . '/cache/npc_address_cache.json', 0777, true);
+	$GLOBALS['config']['base_path'] = $base;
+	$GLOBALS['__test_cacti_log']    = array();
+
+	set_error_handler(static fn () => true); // swallow the expected unlink warning
+
+	try {
+		npc_upgrade_remove_legacy_cache();
+	} finally {
+		restore_error_handler();
+		$GLOBALS['config']['base_path'] = $restore;
+	}
+
+	expect(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('could not remove the old host import address cache ' . $base . '/cache/npc_address_cache.json');
 });
 
 it('registers the command realms on upgrade and grants a new one to the admin user only', function () {

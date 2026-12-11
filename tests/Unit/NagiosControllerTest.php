@@ -114,21 +114,22 @@ it('needs the program command realm for a command the screens do not send', func
 	'host notifications'         => array(array('command' => 'ENABLE_HOST_NOTIFICATIONS', 'host_name' => 'web1'), true),
 ));
 
-it('writes the logged-in user as the author instead of the author in the request', function () {
+it('writes the logged-in user as the author instead of the author in the request', function (string $username) {
 	$file = sys_get_temp_dir() . '/npc-cmd-' . uniqid();
 	file_put_contents($file, '');
 	$GLOBALS['__test_config'] = array('npc_nagios_commands' => '1', 'npc_nagios_cmd_path' => $file);
-	$GLOBALS['__test_db_results']['db_fetch_cell_prepared']['FROM user_auth'] = 'operator';
+	$GLOBALS['__test_db_results']['db_fetch_cell_prepared']['FROM user_auth'] = $username;
 	$_SESSION['sess_user_id'] = 5;
 
 	try {
-		(new NpcNagiosController())->command(array('command' => 'ADD_HOST_COMMENT', 'host_name' => 'web1', 'persistent' => '0', 'author' => 'someone else', 'comment' => 'checked'));
+		(new NpcNagiosController())->command(array('command' => 'ADD_HOST_COMMENT', 'host_name' => 'web1', 'persistent' => 'true', 'author' => 'someone else', 'comment' => 'checked'));
 	} finally {
 		unset($_SESSION['sess_user_id'], $GLOBALS['__test_db_results']['db_fetch_cell_prepared']['FROM user_auth']);
 	}
 
-	expect(preg_replace('/^\[\d+\] /', '', trim(file_get_contents($file))))->toBe('ADD_HOST_COMMENT;web1;0;operator;checked');
-});
+	/* The persistent checkbox becomes 1; a user named like a checkbox value keeps the name */
+	expect(preg_replace('/^\[\d+\] /', '', trim(file_get_contents($file))))->toBe('ADD_HOST_COMMENT;web1;1;' . $username . ';checked');
+})->with(array('operator', 'true', 'false'));
 
 it('logs the path of a command file the web server cannot use and does not show it', function () {
 	$file = sys_get_temp_dir() . '/npc-cmd-' . uniqid();

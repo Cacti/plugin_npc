@@ -73,7 +73,7 @@ progress and an untriggered flexible window is not shown as active downtime.
 Host imports preserve IPv6 interface zones and reject addresses that identify
 multiple Cacti devices. The address map of the import is kept in
 `cache/npc_address_cache.php` in the Cacti directory, as JSON after a line that
-ends any web request for the file; 4.0 removes the `npc_address_cache.json` of
+ends any web request for the file; the 4.0 upgrade removes the `npc_address_cache.json` of
 earlier versions.
 
 ## Importing Nagios hosts
