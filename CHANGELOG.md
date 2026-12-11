@@ -48,7 +48,7 @@
 * issue#86: Refuse a request value sent as an array (`p_*`, `start`, `limit`, `sort`, `dir`, `module`) with HTTP 400 before any of them is read
 * issue#86: Answer the downtime trigger list with an empty list when no downtime is scheduled instead of ending in a PHP error
 * issue#86: Count the unmapped hosts of each hostgroup once in the host import hostgroup list, through the selected data source; it read a key that is never returned and listed one entry per member host
-* issue#86: Send JSON responses as `application/json` and the host import and hash responses as `text/plain`; only the frame and the Import screens are `text/html`
+* issue#86: Send JSON responses as `application/json` and the host import and hash responses as `text/plain`; only the frame and the Import screens are `text/html`. Deleting all host or service comments now answers with JSON: success, or the first command that was refused
 * issue#88: Remove the unused `Controller::csvOutput()` method, which read an undefined variable and passed `fputcsv()` no escape argument (deprecated in PHP 8.4), and drop the `curl_close()` call that PHP 8.5 deprecates from the end-to-end test server helper
 * issue: Register the NPC command realms on upgrade from a function Cacti accepts; current 1.2.x refuses realm registrations from the settings hook the upgrade runs in
 * issue: Keep the `tests` directory and `phpunit.xml` of a plugin directory that is a git checkout when an upgrade prunes files; the prune deleted a developer's uncommitted test changes

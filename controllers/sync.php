@@ -209,7 +209,11 @@ class NpcSyncController extends Controller {
         $counted = array();
 
         $hgc = new NpcHostgroupsController();
-        $cc  = new NpcCactiController();
+
+        /* One query for every mapped Nagios host instead of one per member */
+        $mapped = array_flip(array_column(db_fetch_assoc_prepared('SELECT DISTINCT npc_host_object_id
+            FROM host
+            WHERE npc_host_object_id > 0', array()), 'npc_host_object_id'));
 
         /* The backend returns one row per hostgroup member. */
         foreach (npc_backend()->hostgroups($hgc) as $row) {
@@ -223,7 +227,7 @@ class NpcSyncController extends Controller {
             if (!isset($counted[$group][$host])) {
                 $counted[$group][$host] = true;
 
-                if (!$cc->isMapped($host)) {
+                if (!isset($mapped[$host])) {
                     $output[$group]['members']++;
                 }
             }

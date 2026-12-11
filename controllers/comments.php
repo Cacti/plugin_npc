@@ -153,7 +153,7 @@ class NpcCommentsController extends Controller {
      *
      * Delete all host comments.
      *
-     * @return string   json output
+     * @return string   json output: success, or the first refused command
      */
     function deleteAllHostComments() {
 
@@ -171,10 +171,17 @@ class NpcCommentsController extends Controller {
                     'command' => 'DEL_ALL_HOST_COMMENTS',
                     'host_name' => $host
                 );
-                $nagios->command($params);
+                $out = $nagios->command($params);
+
+                if (empty(json_decode($out, true)['success'])) {
+                    return $out;
+                }
+
                 $seen[$host] = 1;
             }
         }
+
+        return json_encode(array('success' => true));
     }
 
     /**
@@ -182,7 +189,7 @@ class NpcCommentsController extends Controller {
      *
      * Delete all service comments.
      *
-     * @return string   json output
+     * @return string   json output: success, or the first refused command
      */
     function deleteAllServiceComments() {
 
@@ -202,10 +209,17 @@ class NpcCommentsController extends Controller {
                     'host_name' => $host,
                     'service_description' => $service,
                 );
-                $nagios->command($params);
+                $out = $nagios->command($params);
+
+                if (empty(json_decode($out, true)['success'])) {
+                    return $out;
+                }
+
                 $seen[$host][$service] = 1;
             }
         }
+
+        return json_encode(array('success' => true));
     }
 
     /**

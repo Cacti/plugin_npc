@@ -431,6 +431,8 @@ it('deletes the comments of a host for a user with the command realm', function 
 	$response = npc_rs_request('commander', 'POST', array('module' => 'comments', 'action' => 'deleteAllHostComments'));
 
 	expect($response['status'])->toBe(200);
+	expect($response['type'])->toBe('application/json');
+	expect(npc_rs_json($response))->toBe(array('success' => true));
 	expect(preg_replace('/^\[\d+\] /', '', npc_rs_commands()[0] ?? ''))->toBe('DEL_ALL_HOST_COMMENTS;e2ehost');
 });
 

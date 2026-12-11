@@ -455,12 +455,16 @@ it('counts the hosts of each hostgroup that are not mapped to a Cacti device', f
 
 	$pdo->exec("INSERT INTO host (description, hostname, npc_host_object_id) VALUES ('mapped device', '192.0.2.99', 19900)");
 
+	$GLOBALS['__test_db_fetch_log'] = array();
 	$response = json_decode((new NpcSyncController())->listHostgroups(), true);
 
 	expect($response['data'])->toBe(array(
 		array('alias' => 'group-a alias', 'members' => 1),
 		array('alias' => 'group-b alias', 'members' => 1),
 	));
+
+	/* The mapped hosts are read once, not once per hostgroup member */
+	expect(array_filter($GLOBALS['__test_db_fetch_log'], fn ($query) => strpos($query['sql'], 'FROM host') !== false))->toHaveCount(1);
 });
 
 it('lists the scheduled downtime a new downtime can be triggered by', function () {
