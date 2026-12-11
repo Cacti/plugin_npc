@@ -77,7 +77,7 @@ beforeAll(function () {
 		'viewer'    => array($realm('npc.php')),
 		'nobody'    => array(1),
 		'commander' => array($realm('npc.php'), $realm('npc1.php')),
-		'admin'     => array($realm('npc.php'), $realm('npc1.php'), 3, 2, 15),
+		'admin'     => array($realm('npc.php'), $realm('npc1.php'), $realm('npc2.php'), 3, 2, 15),
 	);
 
 	$password          = bin2hex(random_bytes(8));
@@ -342,11 +342,48 @@ it('rejects a POST with a token that is not valid', function () {
 });
 
 it('writes a Nagios command for a user with the command realm', function () {
-	$response = npc_rs_request('commander', 'POST', array('module' => 'nagios', 'action' => 'command', 'p_command' => 'ENABLE_NOTIFICATIONS'));
+	$response = npc_rs_request('commander', 'POST', array('module' => 'nagios', 'action' => 'command', 'p_command' => 'ENABLE_HOST_NOTIFICATIONS', 'p_host_name' => 'web1'));
 
 	expect(npc_rs_json($response))->toBe(array('success' => true));
 	expect(npc_rs_commands())->toHaveCount(1);
-	expect(npc_rs_commands()[0])->toMatch('/^\[\d+\] ENABLE_NOTIFICATIONS$/');
+	expect(npc_rs_commands()[0])->toMatch('/^\[\d+\] ENABLE_HOST_NOTIFICATIONS;web1$/');
+});
+
+it('sends a command the screens do not offer only for a user with the program command realm', function (string $user, bool $allowed) {
+	$response = npc_rs_request($user, 'POST', array('module' => 'nagios', 'action' => 'command', 'p_command' => 'ENABLE_NOTIFICATIONS'));
+
+	if ($allowed) {
+		expect(npc_rs_json($response))->toBe(array('success' => true));
+		expect(npc_rs_commands())->toHaveCount(1);
+	} else {
+		expect(npc_rs_json($response))->toBe(array('success' => false, 'msg' => 'You do not have permission to execute this command.'));
+		expect(npc_rs_commands())->toBe(array());
+	}
+})->with(array(
+	'global commands realm only' => array('commander', false),
+	'program commands realm'     => array('admin', true),
+));
+
+it('refuses a program shutdown to a user with only the global commands realm', function () {
+	$response = npc_rs_request('commander', 'POST', array('module' => 'nagios', 'action' => 'command', 'p_command' => 'SHUTDOWN_PROGRAM'));
+
+	expect(npc_rs_json($response)['success'])->toBeFalse();
+	expect(npc_rs_commands())->toBe(array());
+});
+
+it('writes the logged-in user as the author of a comment', function () {
+	$response = npc_rs_request('commander', 'POST', array(
+		'module'       => 'nagios',
+		'action'       => 'command',
+		'p_command'    => 'ADD_HOST_COMMENT',
+		'p_host_name'  => 'web1',
+		'p_persistent' => '0',
+		'p_author'     => 'someone else',
+		'p_comment'    => 'checked',
+	));
+
+	expect(npc_rs_json($response))->toBe(array('success' => true));
+	expect(npc_rs_commands()[0] ?? '')->toMatch('/^\[\d+\] ADD_HOST_COMMENT;web1;0;npc_e2e_commander;checked$/');
 });
 
 it('refuses the command to a user without the command realm', function () {
@@ -429,6 +466,29 @@ it('rejects dispatcher actions that were removed', function (string $module, str
 	'servicegroup rows'     => array('servicegroups', 'getServicegroups'),
 	'process info rows'     => array('nagios', 'processInfo'),
 	'device host names'     => array('cacti', 'getHostnames'),
+	'graph list'            => array('cacti', 'getGraphList'),
+	'device templates'      => array('cacti', 'getHostTemplates'),
+));
+
+it('maps a host to a graph only for a user with the devices realm and a graph they may view', function (string $user, int $graph, bool $allowed) {
+	$db = $GLOBALS['npc_rs']['db'];
+	$db->prepare('DELETE FROM npc_host_graphs WHERE host_object_id = ?')->execute(array(9399));
+
+	try {
+		$response = npc_rs_request($user, 'POST', array('module' => 'hosts', 'action' => 'setMappedGraph', 'p_object_id' => '9399', 'p_local_graph_id' => (string) $graph));
+		$mapped   = $db->prepare('SELECT COUNT(*) FROM npc_host_graphs WHERE host_object_id = ?');
+		$mapped->execute(array(9399));
+
+		expect(npc_rs_json($response)['success'])->toBe($allowed);
+		expect((int) $mapped->fetchColumn())->toBe($allowed ? 1 : 0);
+	} finally {
+		$db->prepare('DELETE FROM npc_host_graphs WHERE host_object_id = ?')->execute(array(9399));
+	}
+})->with(array(
+	'viewer'                  => array('viewer', 0, false),
+	'commander'               => array('commander', 0, false),
+	'devices realm, no graph' => array('admin', 0, true),
+	'graph that is not there' => array('admin', 987654, false),
 ));
 
 it('refuses a request value sent as an array', function (array $fields) {

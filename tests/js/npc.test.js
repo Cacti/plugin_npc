@@ -27,6 +27,16 @@ test('lists hosts from the data response shape', () => {
 	assert.match(env.html['#npc-host-table'], /web1/);
 });
 
+test('keeps the CSRF token out of the query string of GET requests', () => {
+	const env = load({responses: {'hosts/getHosts': gridResponse(hostRows)}});
+
+	env.npc.route('hosts');
+
+	const gets = env.requests.filter((request) => request.method === 'GET');
+	assert.ok(gets.length > 0);
+	gets.forEach((request) => assert.ok(!('__csrf_magic' in request.params)));
+});
+
 test('shows the empty message when a response has no rows', () => {
 	const env = load({responses: {'hosts/getHosts': gridResponse([])}});
 
@@ -133,6 +143,8 @@ test('keeps the user name with quotes inside the value attribute of the command 
 	env.handlers['#npc-host-table click .npc-cmd-link'].call({__data: {host: 'web1'}}, {preventDefault() {}});
 
 	assert.match(env.dialogs[0].markup, /name="p_author" value="a&quot;b&#39;c"/);
+	/* the server writes the logged-in user as author, so the field is not editable */
+	assert.match(env.dialogs[0].markup, /name="p_author"[^>]* readonly>/);
 });
 
 test('names the kind of each command the dialogs offer', () => {

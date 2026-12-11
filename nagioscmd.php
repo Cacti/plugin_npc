@@ -1668,12 +1668,14 @@ class NagiosCmd {
      */
     function setCommandFile($file) {
         if (!file_exists($file)) {
-            $this->message = "$file does not exist.";
+            cacti_log('ERROR: NPC Nagios command file ' . $file . ' does not exist', false, 'NPC');
+            $this->message = __('The Nagios command file does not exist. The Cacti log names the path.', 'npc');
             return(false);
         }
 
         if (!is_writable($file) || !is_readable($file)) {
-            $this->message = "$file must be readable and writable by the web server user.";
+            cacti_log('ERROR: NPC Nagios command file ' . $file . ' is not readable and writable by the web server user', false, 'NPC');
+            $this->message = __('The Nagios command file must be readable and writable by the web server user. The Cacti log names the path.', 'npc');
             return(false);
         }
 
@@ -1869,7 +1871,8 @@ class NagiosCmd {
             }
             fclose($pipe);
         } catch (Exception $e) {
-            $this->message = $e->getMessage();
+            cacti_log('ERROR: NPC ' . $e->getMessage(), false, 'NPC');
+            $this->message = __('The command could not be written to the Nagios command file. The Cacti log has the details.', 'npc');
             return(false);
         }
 

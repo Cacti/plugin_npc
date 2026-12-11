@@ -99,7 +99,7 @@ function npc_test_db_result($fn, $sql, $params, $default) {
 
 	foreach (($GLOBALS['__test_db_results'][$fn] ?? array()) as $match => $result) {
 		if (strpos($sql, (string) $match) !== false) {
-			return $result;
+			return $result instanceof Closure ? $result($sql, $params) : $result;
 		}
 	}
 
@@ -388,6 +388,27 @@ if (!function_exists('api_plugin_user_realm_auth')) {
 	function api_plugin_user_realm_auth($filename = '') {
 		return !in_array($filename, $GLOBALS['__test_denied_realms'] ?? array(), true);
 	}
+}
+
+if (!function_exists('is_graph_allowed')) {
+	function is_graph_allowed($local_graph_id, $user_id = 0) {
+		return !in_array((int) $local_graph_id, $GLOBALS['__test_denied_graphs'] ?? array(), true);
+	}
+}
+
+/** The address cache file of the host import under a base path. */
+function npc_test_cache_file($base) {
+	return $base . '/cache/npc_address_cache.php';
+}
+
+/** The address map in a cache file, read the way the import reads it. */
+function npc_test_cache_read($file) {
+	return (new NpcSyncController())->readAddressCache($file);
+}
+
+/** Write a cache file with the guard line the import writes. */
+function npc_test_cache_write($file, $json) {
+	file_put_contents($file, "<?php exit; ?>\n" . $json);
 }
 
 if (!function_exists('is_realm_allowed')) {

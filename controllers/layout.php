@@ -133,12 +133,12 @@ class NpcLayoutController extends Controller {
 			canCommand:       <?php echo $can_command ? 'true' : 'false'; ?>,
 			text:             <?php echo json_encode($text, $json); ?>,
 			portletRefresh:   <?php echo (int) read_config_option('npc_portlet_refresh'); ?>,
-			dateFormat:       '<?php echo addslashes((string) read_config_option('npc_date_format')); ?>',
-			timeFormat:       '<?php echo addslashes((string) read_config_option('npc_time_format')); ?>',
-			nagiosUrl:        '<?php echo addslashes((string) read_config_option('npc_nagios_url')); ?>',
-			userName:         <?php echo json_encode(db_fetch_cell_prepared('SELECT username FROM user_auth WHERE id = ?', array($_SESSION['sess_user_id']))); ?>,
-			hostIcons:        '<?php echo read_config_option('npc_host_icons'); ?>',
-			serviceIcons:     '<?php echo read_config_option('npc_service_icons'); ?>',
+			dateFormat:       <?php echo json_encode((string) read_config_option('npc_date_format'), $json); ?>,
+			timeFormat:       <?php echo json_encode((string) read_config_option('npc_time_format'), $json); ?>,
+			nagiosUrl:        <?php echo json_encode((string) read_config_option('npc_nagios_url'), $json); ?>,
+			userName:         <?php echo json_encode((string) db_fetch_cell_prepared('SELECT username FROM user_auth WHERE id = ?', array($_SESSION['sess_user_id'])), $json); ?>,
+			hostIcons:        <?php echo json_encode((string) read_config_option('npc_host_icons'), $json); ?>,
+			serviceIcons:     <?php echo json_encode((string) read_config_option('npc_service_icons'), $json); ?>,
 			currentTab:       '<?php echo addslashes($current_tab); ?>',
 			csrfToken:        <?php echo json_encode(csrf_get_tokens(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>
 		};

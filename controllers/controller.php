@@ -374,6 +374,28 @@ class Controller {
     }
 
     /**
+     * Why the current user may not map a Nagios object to a graph, if they
+     * may not. Mapping changes the graph link every NPC user sees, so it
+     * needs the Devices realm, and a graph the user may view. Graph 0
+     * removes the mapping.
+     *
+     * @param int $local_graph_id The Cacti graph to map to.
+     *
+     * @return string|null The JSON refusal, or null when it is allowed.
+     */
+    function graphMappingError($local_graph_id) {
+        if (!api_plugin_user_realm_auth('host.php')) {
+            return json_encode(array('success' => false, 'msg' => __('You do not have permission to change graph mappings.', 'npc')));
+        }
+
+        if ($local_graph_id > 0 && !is_graph_allowed($local_graph_id)) {
+            return json_encode(array('success' => false, 'msg' => __('The graph does not exist or you may not view it.', 'npc')));
+        }
+
+        return null;
+    }
+
+    /**
      * flattenArray
      *
      * Flattens the 1st level of nesting

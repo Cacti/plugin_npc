@@ -54,6 +54,39 @@ it('runs the schema upgrade and prune, then updates plugin_config on a version d
 	expect($updates[0]['params'])->toBe(['9.9.9', 'npc']);
 });
 
+it('registers the command realms on upgrade and grants a new one to the admin user only', function () {
+	$_SESSION['sess_user_id']              = 42;
+	$GLOBALS['__test_config']              = array('admin_user' => '1');
+	$GLOBALS['__test_registered_realms']   = array();
+	$registered                            = array('npc1.php' => 2);
+
+	/* npc1.php is registered already; npc2.php gets id 7 when it is registered */
+	$GLOBALS['__test_db_results']['db_fetch_cell_prepared']['FROM plugin_realms'] = function ($sql, $params) use (&$registered) {
+		$id = $registered[$params[1]] ?? '';
+
+		if ($params[1] === 'npc2.php') {
+			$registered['npc2.php'] = 7;
+		}
+
+		return $id;
+	};
+
+	try {
+		npc_upgrade_realms();
+	} finally {
+		$GLOBALS['__test_config'] = array();
+	}
+
+	expect(array_column($GLOBALS['__test_registered_realms'], 'enabled', 'file'))->toBe(array('npc1.php' => false, 'npc2.php' => false));
+
+	$grants = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return strpos($call['sql'], 'user_auth_realm') !== false;
+	}));
+
+	expect($grants)->toHaveCount(1);
+	expect($grants[0]['params'])->toBe(array('1', 107));
+});
+
 it('adds the importance column to the contacts table on upgrade', function () {
 	npc_upgrade_tables();
 

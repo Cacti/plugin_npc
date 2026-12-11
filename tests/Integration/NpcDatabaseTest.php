@@ -267,7 +267,7 @@ it('keeps the realms Cacti registered for the NPC pages', function () {
 	$registered = $pdo->query("SELECT file, id + 100 FROM plugin_realms WHERE plugin = 'npc' ORDER BY file")->fetchAll(PDO::FETCH_KEY_PAIR);
 	$registered = array_map('intval', $registered);
 
-	expect(array_keys($registered))->toBe(['npc.php', 'npc1.php']);
+	expect(array_keys($registered))->toBe(['npc.php', 'npc1.php', 'npc2.php']);
 
 	$restore                              = $GLOBALS['user_auth_realm_filenames'] ?? null;
 	$GLOBALS['user_auth_realm_filenames'] = $registered;

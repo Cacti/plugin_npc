@@ -66,6 +66,7 @@ function plugin_npc_install() {
 
 	api_plugin_register_realm('npc', 'npc.php', 'NPC', 1);
 	api_plugin_register_realm('npc', 'npc1.php', 'NPC Global Commands', 1);
+	api_plugin_register_realm('npc', 'npc2.php', 'NPC Program Commands', 1);
 
 	// setup all arrays needed for npc
 	api_plugin_register_hook('npc', 'config_arrays', 'npc_config_arrays', 'setup.php');
@@ -95,6 +96,41 @@ function npc_page_head() {
 
 	?>
 	<?php
+}
+
+/**
+ * Register the command realms on upgrade.
+ *
+ * Cacti accepts realm registrations only from a function whose name says
+ * install, upgrade or setup, which npc_config_settings() does not. The upgrade
+ * runs on the page load of whichever user is logged in, so the realms are
+ * registered without Cacti's grant to the current user, and a realm that is
+ * new is granted to the configured admin user only.
+ *
+ * @return void
+ */
+function npc_upgrade_realms() {
+	$realms = array(
+		'npc1.php' => 'NPC Global Commands',
+		'npc2.php' => 'NPC Program Commands',
+	);
+
+	foreach ($realms as $file => $display) {
+		$existed = db_fetch_cell_prepared('SELECT id FROM plugin_realms WHERE plugin = ? AND file = ?', array('npc', $file));
+
+		api_plugin_register_realm('npc', $file, $display, false);
+
+		if ($existed) {
+			continue;
+		}
+
+		$realm_id = db_fetch_cell_prepared('SELECT id FROM plugin_realms WHERE plugin = ? AND file = ?', array('npc', $file));
+		$admin_id = read_config_option('admin_user');
+
+		if ($realm_id && $admin_id) {
+			db_execute_prepared('REPLACE INTO user_auth_realm (user_id, realm_id) VALUES (?, ?)', array($admin_id, $realm_id + 100));
+		}
+	}
 }
 
 /**
@@ -358,10 +394,8 @@ function npc_config_settings() {
 			// Remove files tombstoned in manifest.json plus the dev-only tests/ tree.
 			npc_prune_files();
 
-			// Add a new realm
-			if ($old_npc_version != '2.0.2' || $old_npc_version != '2.0.3') {
-				api_plugin_register_realm ('npc', 'npc1.php', 'NPC Global Commands', 1);
-			}
+			// Register the realms later versions added
+			npc_upgrade_realms();
 
 			// Reset stored cookie values.
 			db_execute('DELETE FROM npc_settings');
@@ -406,7 +440,7 @@ function npc_config_settings() {
 				),
 				'npc_livestatus_address' => array(
 					'friendly_name' => __('Livestatus Address', 'npc'),
-					'description' => __('The Livestatus Unix socket, for example /var/cache/naemon/live, or host:port of a Livestatus TCP listener, for example 192.0.2.10:6557 or [2001:db8::10]:6557.', 'npc'),
+					'description' => __('The Livestatus Unix socket, for example /var/cache/naemon/live, or host:port of a Livestatus TCP listener, for example 192.0.2.10:6557 or [2001:db8::10]:6557. Livestatus over TCP has no authentication or encryption and carries the Nagios commands in clear text, so limit the listener to this Cacti server.', 'npc'),
 					'method' => 'textbox',
 					'max_length' => 255,
 					'filter' => FILTER_CALLBACK,
@@ -602,10 +636,15 @@ function npc_prune_files(): void {
 	$plugin_real = realpath($plugin_dir);
 
 	// Remove tombstoned (moved/deleted) paths plus the dev-only tests/
-	// tree and the phpunit.xml test configuration.
-	$remove   = $tombstones;
-	$remove[] = 'tests/';
-	$remove[] = 'phpunit.xml';
+	// tree and the phpunit.xml test configuration. A git checkout keeps
+	// them: they are tracked files there, and removing them would discard
+	// a developer's work.
+	$remove = $tombstones;
+
+	if (!file_exists($plugin_dir . '/.git')) {
+		$remove[] = 'tests/';
+		$remove[] = 'phpunit.xml';
+	}
 
 	foreach ($remove as $rel) {
 		$rel = trim((string) $rel, '/');

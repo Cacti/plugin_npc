@@ -319,6 +319,12 @@ class NpcServicesController extends Controller {
 		$object_id      = intval($params['object_id']);
 		$local_graph_id = intval($params['local_graph_id']);
 
+		$error = $this->graphMappingError($local_graph_id);
+
+		if ($error !== null) {
+			return $error;
+		}
+
 		$existing = db_fetch_row_prepared(
 			'SELECT * FROM npc_service_graphs WHERE service_object_id = ?',
 			array($object_id));

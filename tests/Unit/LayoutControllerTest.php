@@ -71,13 +71,19 @@ it('writes empty strings for settings that were never saved', function () {
 		$GLOBALS['__test_config'] = array();
 	}
 
-	expect($html)->toContain("dateFormat:       ''");
-	expect($html)->toContain("timeFormat:       ''");
-	expect($html)->toContain("nagiosUrl:        ''");
+	expect($html)->toContain('dateFormat:       ""');
+	expect($html)->toContain('timeFormat:       ""');
+	expect($html)->toContain('nagiosUrl:        ""');
 });
 
-it('escapes quotes in the saved date format and Nagios URL', function () {
-	$GLOBALS['__test_config'] = array('npc_date_format' => "Y'm", 'npc_time_format' => 'H:i', 'npc_nagios_url' => "https://nagios.example/'x");
+it('writes the saved settings as JavaScript strings that cannot end the script block', function () {
+	$GLOBALS['__test_config'] = array(
+		'npc_date_format'   => "Y'm",
+		'npc_time_format'   => 'H:i',
+		'npc_nagios_url'    => "https://nagios.example/'x</script><b>breakout</b>",
+		'npc_host_icons'    => "on'</script>",
+		'npc_service_icons' => 'on"',
+	);
 
 	try {
 		$html = npc_layout_output('hosts');
@@ -85,8 +91,28 @@ it('escapes quotes in the saved date format and Nagios URL', function () {
 		$GLOBALS['__test_config'] = array();
 	}
 
-	expect($html)->toContain("dateFormat:       'Y\\'m'");
-	expect($html)->toContain("nagiosUrl:        'https://nagios.example/\\'x'");
+	expect($html)->not->toContain('breakout</b>');
+
+	/* The config script runs on to its last entry before the first end tag. */
+	$start = strpos($html, 'var npcConfig');
+	$block = substr($html, $start, strpos($html, '</script>', $start) - $start);
+
+	expect($block)->toContain('csrfToken:');
+
+	/* JSON_HEX_QUOT leaves no raw double quote inside an encoded string */
+	$values = array();
+
+	foreach (array('dateFormat', 'nagiosUrl', 'hostIcons', 'serviceIcons') as $name) {
+		preg_match('/' . $name . ':\s+("[^"]*"),/', $block, $match);
+		$values[$name] = json_decode($match[1]);
+	}
+
+	expect($values)->toBe(array(
+		'dateFormat'   => "Y'm",
+		'nagiosUrl'    => "https://nagios.example/'x</script><b>breakout</b>",
+		'hostIcons'    => "on'</script>",
+		'serviceIcons' => 'on"',
+	));
 });
 
 it('loads the status colours and passes the Cacti URL and the interface text', function () {

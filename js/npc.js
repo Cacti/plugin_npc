@@ -42,7 +42,6 @@ var npc = (function($) {
 			requests[key].abort();
 		}
 		pendingGets[key] = true;
-		params.__csrf_magic = cfg.csrfToken;
 		requests[key] = $.getJSON(cfg.npcUrl, params, function(data) {
 			if (view === viewVersion && version === requestVersions[key] && data && typeof callback === 'function') {
 				callback(data);
@@ -835,7 +834,7 @@ var npc = (function($) {
 	}
 
 	function commandOptionRows(prefix, now) {
-		return optionRow('ack comment downtime', 'Author:', '<input type="text" id="' + prefix + '-author" name="p_author" value="' + escAttr(cfg.userName) + '" maxlength="255" style="width:250px;">', prefix + '-author') +
+		return optionRow('ack comment downtime', 'Author:', '<input type="text" id="' + prefix + '-author" name="p_author" value="' + escAttr(cfg.userName) + '" maxlength="255" style="width:250px;" readonly>', prefix + '-author') +
 			optionRow('ack comment downtime', 'Comment:', '<textarea id="' + prefix + '-comment" name="p_comment" rows="3" maxlength="1024" style="width:250px;"></textarea>', prefix + '-comment') +
 			optionRow('ack', 'Options:', checkbox('ack_sticky', 'Sticky', true) + checkbox('ack_notify', 'Send Notification', true) + checkbox('ack_persistent', 'Persistent Comment', false)) +
 			optionRow('comment', 'Options:', checkbox('comment_persistent', 'Persistent', true)) +

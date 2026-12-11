@@ -26,7 +26,7 @@
 
 require_once __DIR__ . '/../../setup.php';
 
-function npc_prune_fixture(array $manifest): string {
+function npc_prune_fixture(array $manifest, bool $git = true): string {
 	$base   = sys_get_temp_dir() . '/npc-prune-' . uniqid();
 	$plugin = $base . '/plugins/npc';
 
@@ -44,8 +44,11 @@ function npc_prune_fixture(array $manifest): string {
 	file_put_contents($plugin . '/phpunit.xml', '');
 	file_put_contents($plugin . '/.mdlrc', '');
 	file_put_contents($plugin . '/.md_style.rb', '');
-	mkdir($plugin . '/.git', 0777, true);
-	file_put_contents($plugin . '/.git/config', '');
+	if ($git) {
+		mkdir($plugin . '/.git', 0777, true);
+		file_put_contents($plugin . '/.git/config', '');
+	}
+
 	file_put_contents($plugin . '/manifest.json', json_encode($manifest));
 
 	return $base;
@@ -55,7 +58,7 @@ beforeEach(function () {
 	$GLOBALS['__test_cacti_log'] = [];
 });
 
-it('removes tombstoned paths and the tests/ tree, keeps whitelist/.git/expected, logs strays', function () {
+it('removes tombstoned paths, keeps whitelist/.git/expected, logs strays', function () {
 	$manifest = [
 		'tombstones' => ['include/', 'oldfile.php', 'userdata/', 'gone.png'],
 		'expected'   => ['INFO', 'setup.php', 'includes/', 'manifest.json'],
@@ -74,11 +77,11 @@ it('removes tombstoned paths and the tests/ tree, keeps whitelist/.git/expected,
 		$GLOBALS['config']['base_path'] = $restore;
 	}
 
-	// Tombstone and the dev-only tests/ tree are gone.
+	// Tombstones are gone; a git checkout keeps its tests/ tree and phpunit.xml.
 	expect(is_dir($plugin . '/include'))->toBeFalse();
-	expect(is_dir($plugin . '/tests'))->toBeFalse();
 	expect(is_file($plugin . '/oldfile.php'))->toBeFalse();
-	expect(is_file($plugin . '/phpunit.xml'))->toBeFalse();
+	expect(is_file($plugin . '/tests/Unit/SomeTest.php'))->toBeTrue();
+	expect(is_file($plugin . '/phpunit.xml'))->toBeTrue();
 
 	// Whitelisted user data, VCS metadata, and expected files are untouched.
 	// (userdata/ is even listed as a tombstone, but the whitelist wins.)
@@ -98,6 +101,48 @@ it('removes tombstoned paths and the tests/ tree, keeps whitelist/.git/expected,
 	expect($logged)->not->toContain('.git');
 	expect($logged)->not->toContain('.mdlrc');
 	expect($logged)->not->toContain('.md_style.rb');
+});
+
+it('removes the dev-only tests/ tree and phpunit.xml from an install that is not a git checkout', function () {
+	$manifest = [
+		'tombstones' => [],
+		'expected'   => ['INFO', 'setup.php', 'includes/', 'manifest.json', 'include/', 'oldfile.php', 'stray.php', 'userdata/'],
+		'whitelist'  => [],
+	];
+
+	$base    = npc_prune_fixture($manifest, false);
+	$plugin  = $base . '/plugins/npc';
+	$restore = $GLOBALS['config']['base_path'];
+
+	$GLOBALS['config']['base_path'] = $base;
+
+	try {
+		npc_prune_files();
+	} finally {
+		$GLOBALS['config']['base_path'] = $restore;
+	}
+
+	expect(is_dir($plugin . '/tests'))->toBeFalse();
+	expect(is_file($plugin . '/phpunit.xml'))->toBeFalse();
+	expect(is_file($plugin . '/setup.php'))->toBeTrue();
+});
+
+it('keeps the tests/ tree of a git worktree, whose .git is a file', function () {
+	$base   = npc_prune_fixture(['tombstones' => [], 'expected' => ['manifest.json'], 'whitelist' => []], false);
+	$plugin = $base . '/plugins/npc';
+	file_put_contents($plugin . '/.git', "gitdir: /elsewhere/.git/worktrees/npc\n");
+	$restore = $GLOBALS['config']['base_path'];
+
+	$GLOBALS['config']['base_path'] = $base;
+
+	try {
+		npc_prune_files();
+	} finally {
+		$GLOBALS['config']['base_path'] = $restore;
+	}
+
+	expect(is_file($plugin . '/tests/Unit/SomeTest.php'))->toBeTrue();
+	expect(is_file($plugin . '/phpunit.xml'))->toBeTrue();
 });
 
 it('removes the retired graph header from an existing install with the shipped manifest', function () {

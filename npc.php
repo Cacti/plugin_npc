@@ -37,7 +37,7 @@ $allowed_modules = array(
 	'statehistory'  => array('getStateHistory'),
 	'nagios'        => array('getProgramStatus', 'getProcessInfoGrid', 'command', 'checkPerf'),
 	'settings'      => array('save'),
-	'cacti'         => array('getHostTemplates', 'addDataInputMethod', 'generateHash', 'getGraphList'),
+	'cacti'         => array('addDataInputMethod', 'generateHash'),
 	'sync'          => array('import', 'getHosts', 'listHostgroups'),
 	'import'        => array('confirm', 'save'),
 );
@@ -236,7 +236,7 @@ try {
 		header('Content-Type: application/json; charset=UTF-8');
 	}
 
-	$out = json_encode(array('success' => false, 'msg' => __('The Livestatus request failed: %s', $e->getMessage(), 'npc')));
+	$out = json_encode(array('success' => false, 'msg' => __('The Livestatus request failed. The Cacti log has the details.', 'npc')));
 }
 
 /* A controller that answers with a redirect names the page in $location. */

@@ -778,7 +778,9 @@ class NpcLivestatusBackend implements NpcBackend {
 		try {
 			$this->client()->command($command);
 		} catch (NpcLivestatusException $e) {
-			return $e->getMessage();
+			cacti_log('ERROR: NPC Livestatus command failed: ' . $e->getMessage(), false, 'NPC');
+
+			return __('The command could not be sent to Livestatus. The Cacti log has the details.', 'npc');
 		}
 
 		return true;

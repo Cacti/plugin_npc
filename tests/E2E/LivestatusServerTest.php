@@ -310,6 +310,9 @@ it('adds a host comment through Livestatus', function () {
 	expect($out)->toBe(array('success' => true));
 	expect(npc_ls_eventually(fn () => count(npc_ls_naemon('comments', array('id'), array(NpcLql::filter('comment', '=', $marker)))) === 1))->toBeTrue();
 
+	/* The author is the logged-in user, not the p_author the request sent */
+	expect(npc_ls_naemon('comments', array('author'), array(NpcLql::filter('comment', '=', $marker)))[0]['author'])->toBe('npc_ls_commander');
+
 	$listed = npc_ls_request('viewer', 'GET', array('module' => 'comments', 'action' => 'getHostComments', 'limit' => '200'));
 
 	expect(array_column($listed['response']['value']['items'], 'comment_data'))->toContain($marker);
@@ -383,7 +386,7 @@ it('reports an unreachable Livestatus instead of an empty page', function () {
 
 	expect($response['status'])->toBe(502);
 	expect($out['success'])->toBeFalse();
-	expect($out['msg'])->toContain('Unable to connect to Livestatus');
+	expect($out['msg'])->toBe('The Livestatus request failed. The Cacti log has the details.');
 });
 
 /** The page of a tab as the named user. */
@@ -456,8 +459,6 @@ it('refuses a command with values Nagios would misread and sends nothing', funct
 	'end before start'          => array(array('p_end_time' => '1'), 'The end time must be after the start time.'),
 	'flexible without duration' => array(array('p_fixed' => '0', 'p_duration' => '0'), 'needs a duration'),
 	'not a number'              => array(array('p_duration' => '10m'), 'duration must be a whole number'),
-	'author too long'           => array(array('p_author' => str_repeat('a', 256)), 'author contains characters'),
-	'missing author'            => array(array('p_author' => ''), 'Missing required parameter: author'),
 ));
 
 /** A request to npc.php as the named user that answers with a page. */

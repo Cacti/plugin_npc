@@ -279,7 +279,7 @@ it('keeps a valid import key for the whole import and replaces a bad one by a ne
 		$GLOBALS['config']['base_path'] = $restore;
 	}
 
-	$used = json_decode(file_get_contents($base . '/cache/npc_address_cache.json'), true)['key'];
+	$used = npc_test_cache_read(npc_test_cache_file($base))['key'];
 
 	if ($kept) {
 		expect($used)->toBe($key);

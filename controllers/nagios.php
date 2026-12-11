@@ -32,6 +32,26 @@ require_once('plugins/npc/nagioscmd.php');
  */
 class NpcNagiosController extends Controller {
 	/**
+	 * The commands the host and service screens send. The NPC Global Commands
+	 * realm allows these; every other Nagios command, such as program
+	 * shutdown, passive check results or changing check commands and event
+	 * handlers, also needs the NPC Program Commands realm.
+	 *
+	 * @var array
+	 */
+	var $screenCommands = array(
+		'ACKNOWLEDGE_HOST_PROBLEM', 'ACKNOWLEDGE_SVC_PROBLEM',
+		'ADD_HOST_COMMENT', 'ADD_SVC_COMMENT',
+		'DEL_HOST_COMMENT', 'DEL_SVC_COMMENT',
+		'DEL_ALL_HOST_COMMENTS', 'DEL_ALL_SVC_COMMENTS',
+		'SCHEDULE_HOST_DOWNTIME', 'SCHEDULE_SVC_DOWNTIME',
+		'SCHEDULE_HOST_CHECK', 'SCHEDULE_SVC_CHECK',
+		'SCHEDULE_FORCED_HOST_CHECK', 'SCHEDULE_FORCED_SVC_CHECK',
+		'ENABLE_HOST_NOTIFICATIONS', 'DISABLE_HOST_NOTIFICATIONS',
+		'ENABLE_SVC_NOTIFICATIONS', 'DISABLE_SVC_NOTIFICATIONS',
+	);
+
+	/**
 	 * getProgramStatus
 	 *
 	 * Fetches the npc_programstatus
@@ -125,29 +145,6 @@ class NpcNagiosController extends Controller {
 		/* Get the passed command */
 		$cmd = isset($params['command']) && is_string($params['command']) ? $params['command'] : '';
 
-		$globalCommands = array(
-			'DISABLE_EVENT_HANDLERS',
-			'ENABLE_EVENT_HANDLERS',
-			'DISABLE_NOTIFICATIONS',
-			'ENABLE_NOTIFICATIONS',
-			'DISABLE_FLAP_DETECTION',
-			'ENABLE_FLAP_DETECTION',
-			'STOP_ACCEPTING_PASSIVE_HOST_CHECKS',
-			'START_ACCEPTING_PASSIVE_HOST_CHECKS',
-			'STOP_ACCEPTING_PASSIVE_SVC_CHECKS',
-			'START_ACCEPTING_PASSIVE_SVC_CHECKS',
-			'DISABLE_PERFORMANCE_DATA',
-			'ENABLE_PERFORMANCE_DATA',
-			'STOP_EXECUTING_HOST_CHECKS',
-			'START_EXECUTING_HOST_CHECKS',
-			'STOP_EXECUTING_SVC_CHECKS',
-			'START_EXECUTING_SVC_CHECKS',
-			'STOP_OBSESSING_OVER_HOST_CHECKS',
-			'START_OBSESSING_OVER_HOST_CHECKS',
-			'STOP_OBSESSING_OVER_SVC_CHECKS',
-			'START_OBSESSING_OVER_SVC_CHECKS'
-		);
-
 		$nagios = new NagiosCmd;
 		$args = array();
 
@@ -175,6 +172,17 @@ class NpcNagiosController extends Controller {
 
 		/* Get the command definition */
 		$commandDef = $nagios->getCommands($cmd);
+
+		/* A known command the screens do not send needs the program command realm */
+		if ($cmd !== '' && array_key_exists($cmd, $nagios->getCommands()) && !in_array($cmd, $this->screenCommands, true) && !api_plugin_user_realm_auth('npc2.php')) {
+			$response = array('success' => false, 'msg' => __('You do not have permission to execute this command.', 'npc'));
+			return(json_encode($response));
+		}
+
+		/* Comments, acknowledgements and downtime carry the name of the user who sends them */
+		if (isset($commandDef['author']) && isset($_SESSION['sess_user_id'])) {
+			$params['author'] = (string) db_fetch_cell_prepared('SELECT username FROM user_auth WHERE id = ?', array($_SESSION['sess_user_id']));
+		}
 
 		/* Build the args array */
 		foreach ($commandDef as $k => $v) {

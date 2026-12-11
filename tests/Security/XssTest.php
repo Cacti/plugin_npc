@@ -26,7 +26,7 @@ describe('NPC XSS output escaping', function (): void {
     it('verifies layout.php uses json_encode for JS context hardening', function (): void {
         $source = file_get_contents(__DIR__ . '/../../controllers/layout.php');
 
-        expect($source)->toContain('userName:         <?php echo json_encode(db_fetch_cell_prepared');
+        expect($source)->toContain('userName:         <?php echo json_encode((string) db_fetch_cell_prepared');
         expect($source)->toContain("csrfToken:        <?php echo json_encode(csrf_get_tokens()");
     });
 
