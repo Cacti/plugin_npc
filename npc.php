@@ -81,7 +81,24 @@ if ($action == 'csrf') {
 }
 
 /* Validate module against allowlist (prevents path traversal) */
-if (!isset($allowed_modules[$module])) {
+/* The rest of the request is handled with the allowlist's own strings, so the
+   controller file, class and method never come from request text. */
+$controller_module = null;
+$controller_action = null;
+
+foreach ($allowed_modules as $name => $actions) {
+	if ($name === $module) {
+		$controller_module = $name;
+
+		foreach ($actions as $allowed) {
+			if ($allowed === $action) {
+				$controller_action = $allowed;
+			}
+		}
+	}
+}
+
+if ($controller_module === null) {
 	cacti_log('SECURITY: NPC rejected unknown module: ' . $module, false, 'NPC');
 	raise_message('npc_error', __('Invalid module requested.', 'npc'), MESSAGE_LEVEL_ERROR);
 	header('Location: npc.php');
@@ -89,12 +106,15 @@ if (!isset($allowed_modules[$module])) {
 }
 
 /* Validate action against allowlist (prevents arbitrary method invocation) */
-if (!in_array($action, $allowed_modules[$module], true)) {
+if ($controller_action === null) {
 	cacti_log('SECURITY: NPC rejected unknown action: ' . $module . '/' . $action, false, 'NPC');
 	raise_message('npc_error', __('Invalid action requested.', 'npc'), MESSAGE_LEVEL_ERROR);
 	header('Location: npc.php');
 	exit;
 }
+
+$module = $controller_module;
+$action = $controller_action;
 
 /* Actions that change state are only accepted from POST, the one method
 whose request csrf-magic validates. */
