@@ -91,3 +91,80 @@ it('turns line breaks in a comment into markup and drops semicolons', function (
 
 	expect(preg_replace('/^\[\d+\] /', '', trim(file_get_contents($file))))->toBe('ADD_HOST_COMMENT;web1;1;ann;one<br />two three four');
 });
+
+it('needs the program command realm for a command the screens do not send', function (array $params, bool $sent) {
+	$file = sys_get_temp_dir() . '/npc-cmd-' . uniqid();
+	file_put_contents($file, '');
+	$GLOBALS['__test_config']        = array('npc_nagios_commands' => '1', 'npc_nagios_cmd_path' => $file);
+	$GLOBALS['__test_denied_realms'] = array('npc2.php');
+
+	$out = json_decode((new NpcNagiosController())->command($params), true);
+
+	if ($sent) {
+		expect($out)->toBe(array('success' => true));
+		expect(file_get_contents($file))->not->toBe('');
+	} else {
+		expect($out)->toBe(array('success' => false, 'msg' => 'You do not have permission to execute this command.'));
+		expect(file_get_contents($file))->toBe('');
+	}
+})->with(array(
+	'program-wide notifications' => array(array('command' => 'ENABLE_NOTIFICATIONS'), false),
+	'program shutdown'           => array(array('command' => 'SHUTDOWN_PROGRAM'), false),
+	'passive check result'       => array(array('command' => 'PROCESS_SERVICE_CHECK_RESULT', 'host_name' => 'web1', 'service_description' => 'Load', 'return_code' => '0', 'plugin_output' => 'OK'), false),
+	'host notifications'         => array(array('command' => 'ENABLE_HOST_NOTIFICATIONS', 'host_name' => 'web1'), true),
+));
+
+it('writes the logged-in user as the author instead of the author in the request', function () {
+	$file = sys_get_temp_dir() . '/npc-cmd-' . uniqid();
+	file_put_contents($file, '');
+	$GLOBALS['__test_config'] = array('npc_nagios_commands' => '1', 'npc_nagios_cmd_path' => $file);
+	$GLOBALS['__test_db_results']['db_fetch_cell_prepared']['FROM user_auth'] = 'operator';
+	$_SESSION['sess_user_id'] = 5;
+
+	try {
+		(new NpcNagiosController())->command(array('command' => 'ADD_HOST_COMMENT', 'host_name' => 'web1', 'persistent' => '0', 'author' => 'someone else', 'comment' => 'checked'));
+	} finally {
+		unset($_SESSION['sess_user_id'], $GLOBALS['__test_db_results']['db_fetch_cell_prepared']['FROM user_auth']);
+	}
+
+	expect(preg_replace('/^\[\d+\] /', '', trim(file_get_contents($file))))->toBe('ADD_HOST_COMMENT;web1;0;operator;checked');
+});
+
+it('logs the path of a command file the web server cannot use and does not show it', function () {
+	$file = sys_get_temp_dir() . '/npc-cmd-' . uniqid();
+	file_put_contents($file, '');
+	chmod($file, 0);
+	$GLOBALS['__test_cacti_log'] = array();
+
+	$nagios = new NagiosCmd();
+
+	expect($nagios->setCommandFile($file))->toBeFalse();
+	expect($nagios->message)->toBe('The Nagios command file must be readable and writable by the web server user. The Cacti log names the path.');
+	expect(implode("\n", $GLOBALS['__test_cacti_log']))->toContain($file);
+
+	chmod($file, 0600);
+})->skip(function () {
+	return function_exists('posix_getuid') && posix_getuid() === 0;
+}, 'permission checks are bypassed for the root user');
+
+it('logs why a command could not be written and shows a generic message', function () {
+	$dir = sys_get_temp_dir() . '/npc-cmd-dir-' . uniqid();
+	mkdir($dir);
+	$GLOBALS['__test_cacti_log'] = array();
+
+	$nagios = new NagiosCmd();
+	$nagios->setCommandFile($dir);
+
+	set_error_handler(static fn () => true);
+
+	try {
+		$written = $nagios->execute('[1] ENABLE_NOTIFICATIONS');
+	} finally {
+		restore_error_handler();
+		rmdir($dir);
+	}
+
+	expect($written)->toBeFalse();
+	expect($nagios->message)->toBe('The command could not be written to the Nagios command file. The Cacti log has the details.');
+	expect(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('Failed to open ' . $dir);
+});
