@@ -90,6 +90,8 @@ class NpcDowntimeController extends Controller {
      */
     function getTriggeredByCombo() {
         $results = $this->flattenArray($this->scheduledDowntime());
+        $format  = read_config_option('npc_date_format') . ' ' . read_config_option('npc_time_format');
+        $output  = array();
 
         for ($i = 0; $i < count($results); $i++) {
             $entry = $results[$i];
@@ -100,7 +102,6 @@ class NpcDowntimeController extends Controller {
                 $name .= $entry['service_description'] . " - ";
             }
 
-            $format = read_config_option('npc_date_format') . ' ' . read_config_option('npc_time_format');
             $start = date($format, strtotime($entry['scheduled_start_time']));
 
             $name .= "Starting @ " . $start;

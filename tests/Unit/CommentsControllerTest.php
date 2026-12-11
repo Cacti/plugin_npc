@@ -57,9 +57,10 @@ it('deletes the comments of every host once', function () {
 		array('host_name' => 'db1', 'comment_data' => 'c'),
 	);
 
-	(new NpcCommentsController())->deleteAllHostComments();
+	$out = (new NpcCommentsController())->deleteAllHostComments();
 
 	expect(npc_comments_commands($reader))->toBe(array('DEL_ALL_HOST_COMMENTS;web1', 'DEL_ALL_HOST_COMMENTS;db1'));
+	expect(json_decode($out, true))->toBe(array('success' => true));
 })->skip(!function_exists('posix_mkfifo'), 'posix extension is not loaded');
 
 it('deletes the comments of every service once', function () {
@@ -71,16 +72,17 @@ it('deletes the comments of every service once', function () {
 		array('host_name' => 'web1', 'service_description' => 'Disk', 'comment_data' => 'c'),
 	);
 
-	(new NpcCommentsController())->deleteAllServiceComments();
+	$out = (new NpcCommentsController())->deleteAllServiceComments();
 
 	expect(npc_comments_commands($reader))->toBe(array('DEL_ALL_SVC_COMMENTS;web1;Load', 'DEL_ALL_SVC_COMMENTS;web1;Disk'));
+	expect(json_decode($out, true))->toBe(array('success' => true));
 })->skip(!function_exists('posix_mkfifo'), 'posix extension is not loaded');
 
 it('writes nothing when there are no comments', function () {
 	$reader = npc_comments_command_pipe();
 
-	(new NpcCommentsController())->deleteAllHostComments();
-	(new NpcCommentsController())->deleteAllServiceComments();
+	expect(json_decode((new NpcCommentsController())->deleteAllHostComments(), true))->toBe(array('success' => true));
+	expect(json_decode((new NpcCommentsController())->deleteAllServiceComments(), true))->toBe(array('success' => true));
 
 	expect(npc_comments_commands($reader))->toBe(array());
 })->skip(!function_exists('posix_mkfifo'), 'posix extension is not loaded');
@@ -91,8 +93,10 @@ it('writes nothing when the user lacks the command realm', function () {
 	$GLOBALS['__test_denied_realms']                                           = array('npc1.php');
 	$GLOBALS['__test_db_results']['db_fetch_assoc_prepared']['FROM npc_comments'] = array(array('host_name' => 'web1', 'service_description' => 'Load', 'comment_data' => 'a'));
 
-	(new NpcCommentsController())->deleteAllHostComments();
-	(new NpcCommentsController())->deleteAllServiceComments();
+	$refused = array('success' => false, 'msg' => 'You do not have permission to execute this command.');
+
+	expect(json_decode((new NpcCommentsController())->deleteAllHostComments(), true))->toBe($refused);
+	expect(json_decode((new NpcCommentsController())->deleteAllServiceComments(), true))->toBe($refused);
 
 	$GLOBALS['__test_denied_realms'] = array();
 

@@ -93,7 +93,7 @@ function npc_sync_cache_run($ip, $cache_id, $prepare = null) {
 	mkdir($base . '/cache', 0777, true);
 
 	if ($prepare !== null) {
-		$prepare($base . '/cache/npc_address_cache.json');
+		$prepare(npc_test_cache_file($base));
 	}
 
 	$restore                        = $GLOBALS['config']['base_path'];
@@ -108,21 +108,42 @@ function npc_sync_cache_run($ip, $cache_id, $prepare = null) {
 	return array($found, $base);
 }
 
-it('builds the address cache as JSON from Cacti devices', function () {
+it('builds the address cache from Cacti devices behind a line that ends a PHP request', function () {
 	$GLOBALS['__test_db_results']['db_fetch_assoc']['FROM host'] = array(array('id' => 4, 'hostname' => '127.0.0.1'));
 
 	list($found, $base) = npc_sync_cache_run('127.0.0.1', 'k1');
-	$file               = $base . '/cache/npc_address_cache.json';
+	$file               = npc_test_cache_file($base);
 
 	expect($found)->toBe(4);
-	expect(json_decode(file_get_contents($file), true))->toBe(array('version' => 2, 'key' => 'k1', 'hosts' => array('127.0.0.1' => 4)));
+	expect(npc_test_cache_read($file))->toBe(array('version' => 2, 'key' => 'k1', 'hosts' => array('127.0.0.1' => 4)));
 	expect(substr(sprintf('%o', fileperms($file)), -4))->toBe('0600');
 	expect(glob($base . '/cache/*'))->toBe(array($file));
+	expect(shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file)))->toBeNull();
+});
+
+it('removes the JSON address cache of earlier versions', function () {
+	$GLOBALS['__test_db_results']['db_fetch_assoc']['FROM host'] = array(array('id' => 4, 'hostname' => '127.0.0.1'));
+
+	$base = sys_get_temp_dir() . '/npc-cache-' . uniqid();
+	mkdir($base . '/cache', 0777, true);
+	file_put_contents($base . '/cache/npc_address_cache.json', json_encode(array('version' => 2, 'key' => 'k1', 'hosts' => array('127.0.0.1' => 9))));
+
+	$restore                        = $GLOBALS['config']['base_path'];
+	$GLOBALS['config']['base_path'] = $base;
+
+	try {
+		$found = (new NpcSyncController())->checkHostExists('127.0.0.1', 'k1');
+	} finally {
+		$GLOBALS['config']['base_path'] = $restore;
+	}
+
+	expect($found)->toBe(4);
+	expect(glob($base . '/cache/*'))->toBe(array(npc_test_cache_file($base)));
 });
 
 it('answers from a current cache without reading the device list', function () {
 	list($found) = npc_sync_cache_run('10.0.0.1', 'k1', function ($file) {
-		file_put_contents($file, json_encode(array('version' => 2, 'key' => 'k1', 'hosts' => array('10.0.0.1' => 7))));
+		npc_test_cache_write($file, json_encode(array('version' => 2, 'key' => 'k1', 'hosts' => array('10.0.0.1' => 7))));
 	});
 
 	expect($found)->toBe(7);
@@ -140,9 +161,10 @@ it('rebuilds the cache when the key differs or the file is damaged', function (s
 	expect($found)->toBe(4);
 	expect($GLOBALS['__test_db_fetch_log'])->not->toBe(array());
 })->with(array(
-	'stale key'    => array('{"key":"k1","hosts":{"127.0.0.1":9}}'),
-	'invalid JSON' => array('not json'),
-	'wrong shape'  => array('{"key":"k2"}'),
+	'stale key'       => array("<?php exit; ?>\n" . '{"version":2,"key":"k1","hosts":{"127.0.0.1":9}}'),
+	'invalid JSON'    => array("<?php exit; ?>\nnot json"),
+	'wrong shape'     => array("<?php exit; ?>\n" . '{"key":"k2"}'),
+	'no guard line'   => array('{"version":2,"key":"k2","hosts":{"127.0.0.1":9}}'),
 ));
 
 it('does not execute a PHP cache file left in the system temp directory', function () {
@@ -190,7 +212,7 @@ it('removes its temporary file when the cache cannot be moved into place', funct
 	});
 
 	expect($found)->toBe(4);
-	expect(glob($base . '/cache/*'))->toBe(array($base . '/cache/npc_address_cache.json'));
+	expect(glob($base . '/cache/*'))->toBe(array(npc_test_cache_file($base)));
 });
 
 it('creates the device with the host values unchanged and the Cacti defaults', function () {
@@ -285,7 +307,7 @@ it('reports a failed import and maps nothing when Cacti does not add the device'
 
 it('answers an unknown address with null from a current cache', function () {
 	list($found) = npc_sync_cache_run('203.0.113.9', 'k1', function ($file) {
-		file_put_contents($file, json_encode(array('version' => 2, 'key' => 'k1', 'hosts' => array('10.0.0.1' => 7))));
+		npc_test_cache_write($file, json_encode(array('version' => 2, 'key' => 'k1', 'hosts' => array('10.0.0.1' => 7))));
 	});
 
 	expect($found)->toBeNull();

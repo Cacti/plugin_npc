@@ -139,6 +139,7 @@ if (!function_exists('npc_server_url_path')) {
 			'status'   => $status,
 			'body'     => substr($response, $split),
 			'location' => preg_match('/^Location:\s*(\S+)/mi', $head, $match) ? $match[1] : null,
+			'type'     => preg_match('/^Content-Type:\s*([^;\r\n]+)/mi', $head, $match) ? trim($match[1]) : null,
 		);
 	}
 

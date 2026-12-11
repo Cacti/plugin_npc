@@ -4,7 +4,7 @@
 
 When generating code for this repository:
 
-1. **Version Compatibility**: This is a Cacti plugin (`npc`, version 3.1) targeting Cacti 1.2.1+. **The plugin README explicitly warns this is a fresh port of a 10-year-old Cacti plugin and should be treated as non-production quality until further migration testing is done** — be conservative and flag risky legacy patterns rather than assuming they are correct.
+1. **Version Compatibility**: This is a Cacti plugin (`npc`, version 4.0) targeting Cacti 1.2.1+. **The plugin README explicitly warns this is a fresh port of a 10-year-old Cacti plugin and should be treated as non-production quality until further migration testing is done** — be conservative and flag risky legacy patterns rather than assuming they are correct.
 2. **Context Files**: Prioritize patterns and standards defined in this file (`AGENTS.md`)
 3. **Codebase Patterns**: When context files don't provide specific guidance, scan the codebase for established patterns
 4. **Architectural Consistency**: Maintain plugin-based architecture extending Cacti core

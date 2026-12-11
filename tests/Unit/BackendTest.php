@@ -495,12 +495,24 @@ it('sends a command through Livestatus and not to the command file', function ()
 	expect(file_get_contents($file))->toBe('');
 });
 
-it('reports a Livestatus command that cannot be delivered', function () {
-	$GLOBALS['__test_config'] = array('npc_backend' => 'livestatus', 'npc_livestatus_address' => '/nonexistent/live', 'npc_nagios_commands' => 'on');
+it('reports a Livestatus command that cannot be delivered and logs the reason', function () {
+	$GLOBALS['__test_config']    = array('npc_backend' => 'livestatus', 'npc_livestatus_address' => '/nonexistent/live', 'npc_nagios_commands' => 'on');
+	$GLOBALS['__test_cacti_log'] = array();
 
 	$out = json_decode((new NpcNagiosController())->command(array('command' => 'ENABLE_NOTIFICATIONS')), true);
 
-	expect($out)->toBe(array('success' => false, 'msg' => 'The Livestatus path is not a socket'));
+	expect($out)->toBe(array('success' => false, 'msg' => 'The command could not be sent to Livestatus. The Cacti log has the details.'));
+	expect(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('The Livestatus path is not a socket');
+});
+
+it('does not show the command file path to the user', function () {
+	$GLOBALS['__test_config']    = array('npc_nagios_cmd_path' => '/nonexistent/secret/nagios.cmd');
+	$GLOBALS['__test_cacti_log'] = array();
+
+	$error = npc_backend()->commandSetupError();
+
+	expect($error)->not->toContain('/nonexistent/secret');
+	expect(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('/nonexistent/secret/nagios.cmd');
 });
 
 it('selects services by id and by a hostgroup alias several groups share', function () {

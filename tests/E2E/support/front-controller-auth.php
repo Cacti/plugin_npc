@@ -156,6 +156,10 @@ function api_plugin_user_realm_auth($filename = '') {
 	return true;
 }
 
+function is_graph_allowed($local_graph_id, $user_id = 0) {
+	return true;
+}
+
 function cacti_sizeof($array) {
 	return is_array($array) ? count($array) : 0;
 }

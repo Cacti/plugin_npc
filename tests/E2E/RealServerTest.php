@@ -77,7 +77,7 @@ beforeAll(function () {
 		'viewer'    => array($realm('npc.php')),
 		'nobody'    => array(1),
 		'commander' => array($realm('npc.php'), $realm('npc1.php')),
-		'admin'     => array($realm('npc.php'), $realm('npc1.php'), 3, 2, 15),
+		'admin'     => array($realm('npc.php'), $realm('npc1.php'), $realm('npc2.php'), 3, 2, 15),
 	);
 
 	$password          = bin2hex(random_bytes(8));
@@ -342,11 +342,48 @@ it('rejects a POST with a token that is not valid', function () {
 });
 
 it('writes a Nagios command for a user with the command realm', function () {
-	$response = npc_rs_request('commander', 'POST', array('module' => 'nagios', 'action' => 'command', 'p_command' => 'ENABLE_NOTIFICATIONS'));
+	$response = npc_rs_request('commander', 'POST', array('module' => 'nagios', 'action' => 'command', 'p_command' => 'ENABLE_HOST_NOTIFICATIONS', 'p_host_name' => 'web1'));
 
 	expect(npc_rs_json($response))->toBe(array('success' => true));
 	expect(npc_rs_commands())->toHaveCount(1);
-	expect(npc_rs_commands()[0])->toMatch('/^\[\d+\] ENABLE_NOTIFICATIONS$/');
+	expect(npc_rs_commands()[0])->toMatch('/^\[\d+\] ENABLE_HOST_NOTIFICATIONS;web1$/');
+});
+
+it('sends a command the screens do not offer only for a user with the program command realm', function (string $user, bool $allowed) {
+	$response = npc_rs_request($user, 'POST', array('module' => 'nagios', 'action' => 'command', 'p_command' => 'ENABLE_NOTIFICATIONS'));
+
+	if ($allowed) {
+		expect(npc_rs_json($response))->toBe(array('success' => true));
+		expect(npc_rs_commands())->toHaveCount(1);
+	} else {
+		expect(npc_rs_json($response))->toBe(array('success' => false, 'msg' => 'You do not have permission to execute this command.'));
+		expect(npc_rs_commands())->toBe(array());
+	}
+})->with(array(
+	'global commands realm only' => array('commander', false),
+	'program commands realm'     => array('admin', true),
+));
+
+it('refuses a program shutdown to a user with only the global commands realm', function () {
+	$response = npc_rs_request('commander', 'POST', array('module' => 'nagios', 'action' => 'command', 'p_command' => 'SHUTDOWN_PROGRAM'));
+
+	expect(npc_rs_json($response)['success'])->toBeFalse();
+	expect(npc_rs_commands())->toBe(array());
+});
+
+it('writes the logged-in user as the author of a comment', function () {
+	$response = npc_rs_request('commander', 'POST', array(
+		'module'       => 'nagios',
+		'action'       => 'command',
+		'p_command'    => 'ADD_HOST_COMMENT',
+		'p_host_name'  => 'web1',
+		'p_persistent' => '0',
+		'p_author'     => 'someone else',
+		'p_comment'    => 'checked',
+	));
+
+	expect(npc_rs_json($response))->toBe(array('success' => true));
+	expect(npc_rs_commands()[0] ?? '')->toMatch('/^\[\d+\] ADD_HOST_COMMENT;web1;0;npc_e2e_commander;checked$/');
 });
 
 it('refuses the command to a user without the command realm', function () {
@@ -394,6 +431,8 @@ it('deletes the comments of a host for a user with the command realm', function 
 	$response = npc_rs_request('commander', 'POST', array('module' => 'comments', 'action' => 'deleteAllHostComments'));
 
 	expect($response['status'])->toBe(200);
+	expect($response['type'])->toBe('application/json');
+	expect(npc_rs_json($response))->toBe(array('success' => true));
 	expect(preg_replace('/^\[\d+\] /', '', npc_rs_commands()[0] ?? ''))->toBe('DEL_ALL_HOST_COMMENTS;e2ehost');
 });
 
@@ -410,11 +449,76 @@ it('rejects dispatcher actions that were removed', function (string $module, str
 	expect($response['status'])->toBe(302);
 	expect($response['body'])->toBe('');
 })->with(array(
-	'setting lookup' => array('cacti', 'getSetting'),
-	'mapped check'   => array('cacti', 'isMapped'),
-	'host mapping'   => array('cacti', 'mapHost'),
-	'user settings'  => array('settings', 'getSettings'),
-	'address check'  => array('sync', 'checkHostExists'),
+	'setting lookup'        => array('cacti', 'getSetting'),
+	'mapped check'          => array('cacti', 'isMapped'),
+	'host mapping'          => array('cacti', 'mapHost'),
+	'user settings'         => array('settings', 'getSettings'),
+	'address check'         => array('sync', 'checkHostExists'),
+	'host perfdata'         => array('hosts', 'getPerfData'),
+	'service perfdata'      => array('services', 'getPerfData'),
+	'perfdata history'      => array('services', 'getPerfHistory'),
+	'acknowledgement text'  => array('comments', 'getAck'),
+	'last comment text'     => array('comments', 'getLastComment'),
+	'host icon'             => array('comments', 'getHostIcon'),
+	'downtime check'        => array('downtime', 'inDowntime'),
+	'scheduled downtime'    => array('downtime', 'scheduledDowntime'),
+	'downtime history'      => array('downtime', 'downtimeHistory'),
+	'hostgroup host rows'   => array('hostgroups', 'getHostList'),
+	'hostgroup rows'        => array('hostgroups', 'getHostgroups'),
+	'servicegroup rows'     => array('servicegroups', 'getServicegroups'),
+	'process info rows'     => array('nagios', 'processInfo'),
+	'device host names'     => array('cacti', 'getHostnames'),
+	'graph list'            => array('cacti', 'getGraphList'),
+	'device templates'      => array('cacti', 'getHostTemplates'),
+));
+
+it('maps a host to a graph only for a user with the devices realm and a graph they may view', function (string $user, int $graph, bool $allowed) {
+	$db = $GLOBALS['npc_rs']['db'];
+	$db->prepare('DELETE FROM npc_host_graphs WHERE host_object_id = ?')->execute(array(9399));
+
+	try {
+		$response = npc_rs_request($user, 'POST', array('module' => 'hosts', 'action' => 'setMappedGraph', 'p_object_id' => '9399', 'p_local_graph_id' => (string) $graph));
+		$mapped   = $db->prepare('SELECT COUNT(*) FROM npc_host_graphs WHERE host_object_id = ?');
+		$mapped->execute(array(9399));
+
+		expect(npc_rs_json($response)['success'])->toBe($allowed);
+		expect((int) $mapped->fetchColumn())->toBe($allowed ? 1 : 0);
+	} finally {
+		$db->prepare('DELETE FROM npc_host_graphs WHERE host_object_id = ?')->execute(array(9399));
+	}
+})->with(array(
+	'viewer'                  => array('viewer', 0, false),
+	'commander'               => array('commander', 0, false),
+	'devices realm, no graph' => array('admin', 0, true),
+	'graph that is not there' => array('admin', 987654, false),
+));
+
+it('refuses a request value sent as an array', function (array $fields) {
+	$response = npc_rs_request('admin', 'GET', $fields + array('module' => 'hosts', 'action' => 'getHosts'));
+
+	expect($response['status'])->toBe(400);
+	expect($response['type'])->toBe('application/json');
+	expect(npc_rs_json($response))->toBe(array('success' => false, 'msg' => 'Invalid request parameter.'));
+})->with(array(
+	'request property' => array(array('p_id' => array('1', '2'))),
+	'first row'        => array(array('start' => array('0'))),
+	'row count'        => array(array('limit' => array('10'))),
+	'sort field'       => array(array('sort' => array('host_name'))),
+	'sort direction'   => array(array('dir' => array('ASC'))),
+	'module'           => array(array('module' => array('hosts'))),
+));
+
+it('sends each response with its own content type', function (array $fields, string $type) {
+	$response = npc_rs_request('admin', 'GET', $fields);
+
+	expect($response['status'])->toBe(200);
+	expect($response['type'])->toBe($type);
+})->with(array(
+	'listing'         => array(array('module' => 'hosts', 'action' => 'getHosts'), 'application/json'),
+	'trigger list'    => array(array('module' => 'downtime', 'action' => 'getTriggeredByCombo'), 'application/json'),
+	'import groups'   => array(array('module' => 'sync', 'action' => 'listHostgroups'), 'application/json'),
+	'frame'           => array(array('module' => 'layout', 'action' => 'drawFrame'), 'text/html'),
+	'hash'            => array(array('module' => 'cacti', 'action' => 'generateHash'), 'text/plain'),
 ));
 
 it('creates a data input method only for a user with the data input realm', function (string $user, bool $allowed) {

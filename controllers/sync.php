@@ -28,6 +28,9 @@ require_once("plugins/npc/controllers/cacti.php");
  */
 class NpcSyncController extends Controller {
 
+    /** First line of the address cache file; it ends a PHP request for the file. */
+    const ADDRESS_CACHE_GUARD = "<?php exit; ?>\n";
+
     /**
      * import
      *
@@ -202,25 +205,35 @@ class NpcSyncController extends Controller {
      */
     function listHostgroups() {
 
-        $output = array();
+        $output  = array();
+        $counted = array();
 
-	$hgc = new NpcHostgroupsController();
-        $results = $hgc->getHostgroups();
+        $hgc = new NpcHostgroupsController();
 
-        $i = 0;
-	$cc = new NpcCactiController();
-        foreach($results as $hostgroup) {
-            $output[$i]['alias'] = $results[$i]['alias'];
-            $output[$i]['members'] = 0;
-            foreach ($results[$i]['Hoststatus'] as $host) {
-                if (!$cc->isMapped($host['host_object_id'])) {
-                    $output[$i]['members']++;
+        /* One query for every mapped Nagios host instead of one per member */
+        $mapped = array_flip(array_column(db_fetch_assoc_prepared('SELECT DISTINCT npc_host_object_id
+            FROM host
+            WHERE npc_host_object_id > 0', array()), 'npc_host_object_id'));
+
+        /* The backend returns one row per hostgroup member. */
+        foreach (npc_backend()->hostgroups($hgc) as $row) {
+            $group = $row['hostgroup_object_id'];
+            $host  = $row['host_object_id'];
+
+            if (!isset($output[$group])) {
+                $output[$group] = array('alias' => $row['alias'], 'members' => 0);
+            }
+
+            if (!isset($counted[$group][$host])) {
+                $counted[$group][$host] = true;
+
+                if (!isset($mapped[$host])) {
+                    $output[$group]['members']++;
                 }
             }
-            $i++;
         }
 
-        return($this->jsonOutput($output));
+        return($this->jsonOutput(array_values($output)));
     }
 
     /**
@@ -241,19 +254,19 @@ class NpcSyncController extends Controller {
      * The first time this method is called a cache of
      * id to ip address mappings will be built. Every address of a host is
      * stored, IPv4 and IPv6, in the canonical text form of
-     * normalizeAddress(). The map is kept as JSON in the Cacti cache directory
-     * and is rebuilt when the key differs or the file cannot be read.
+     * normalizeAddress(). The map is kept in the Cacti cache directory and is
+     * rebuilt when the key differs or the file cannot be read.
      *
      * @return int|string|false|null Device ID, false for ambiguity, null if absent.
      */
     function checkHostExists($ip, $cache_id) {
         global $config;
 
-        $cacheFile = $config['base_path'] . '/cache/npc_address_cache.json';
+        $cacheFile = $config['base_path'] . '/cache/npc_address_cache.php';
         $hosts     = null;
 
         if (is_file($cacheFile) && is_readable($cacheFile)) {
-            $cache = json_decode((string) file_get_contents($cacheFile), true);
+            $cache = $this->readAddressCache($cacheFile);
 
             if (is_array($cache) && ($cache['version'] ?? 0) === 2 && isset($cache['key']) && $cache['key'] === (string) $cache_id && isset($cache['hosts']) && is_array($cache['hosts'])) {
                 $hosts = $cache['hosts'];
@@ -410,10 +423,13 @@ class NpcSyncController extends Controller {
     /**
      * writeAddressCache
      *
-     * Stores the address map as JSON in the Cacti cache directory. The file is
+     * Stores the address map in the Cacti cache directory. The file is JSON
+     * after a first line that ends any PHP request for it, so a web server
+     * that serves the cache directory returns an empty page instead of the
+     * device addresses; the file is read as text and never included. It is
      * written under a temporary name and renamed so a concurrent import never
      * reads a partial file. A cache that cannot be written only costs a rebuild
-     * on the next call.
+     * on the next call. The JSON file of earlier versions is removed.
      *
      * @return void
      */
@@ -423,14 +439,41 @@ class NpcSyncController extends Controller {
             return;
         }
 
+        $legacy = dirname($cacheFile) . '/npc_address_cache.json';
+
+        if (is_file($legacy)) {
+            unlink($legacy);
+        }
+
         $tmp = tempnam(dirname($cacheFile), 'npc');
 
-        $bytes = file_put_contents($tmp, json_encode(array('version' => 2, 'key' => (string) $cache_id, 'hosts' => $hosts)));
+        $bytes = file_put_contents($tmp, self::ADDRESS_CACHE_GUARD . json_encode(array('version' => 2, 'key' => (string) $cache_id, 'hosts' => $hosts)));
 
         if ($bytes === false || is_dir($cacheFile) || !rename($tmp, $cacheFile)) {
             $this->logger('warn', get_class($this), __FUNCTION__, 'Unable to write the address cache ' . $cacheFile);
             unlink($tmp);
         }
+    }
+
+    /**
+     * The address map of a cache file, or null when the file does not start
+     * with the guard line or its JSON cannot be decoded.
+     *
+     * @param string $cacheFile Path of the cache file.
+     *
+     * @return array|null
+     */
+    function readAddressCache($cacheFile) {
+        $text  = (string) file_get_contents($cacheFile);
+        $guard = self::ADDRESS_CACHE_GUARD;
+
+        if (strncmp($text, $guard, strlen($guard)) !== 0) {
+            return null;
+        }
+
+        $cache = json_decode(substr($text, strlen($guard)), true);
+
+        return is_array($cache) ? $cache : null;
     }
 
 }

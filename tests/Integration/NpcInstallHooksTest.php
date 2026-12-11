@@ -52,6 +52,7 @@ it('registers every hook npc depends on, both realms, and provisions its tables'
 
 	expect($realms)->toContain('npc.php');
 	expect($realms)->toContain('npc1.php');
+	expect($realms)->toContain('npc2.php');
 
 	expect($GLOBALS['__test_db_calls'])->not->toBeEmpty();
 });

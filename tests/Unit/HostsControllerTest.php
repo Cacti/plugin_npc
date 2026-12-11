@@ -37,6 +37,33 @@ it('returns no rows when a host has no stored check', function () {
 	expect((new NpcHostsController())->getPerfData(12))->toBe(array());
 });
 
+it('changes a host graph mapping only with the devices realm and a graph the user may view', function (array $realms, array $graphs, int $graph, $refusal) {
+	$GLOBALS['__test_denied_realms'] = $realms;
+	$GLOBALS['__test_denied_graphs'] = $graphs;
+	$GLOBALS['__test_db_calls']      = array();
+
+	try {
+		$out = json_decode((new NpcHostsController())->setMappedGraph(array('object_id' => '12', 'local_graph_id' => (string) $graph)), true);
+	} finally {
+		$GLOBALS['__test_denied_realms'] = array();
+		$GLOBALS['__test_denied_graphs'] = array();
+	}
+
+	if ($refusal === null) {
+		expect($out)->toBe(array('success' => true));
+		expect(end($GLOBALS['__test_db_calls'])['params'])->toBe(array(12, $graph));
+	} else {
+		expect($out)->toBe(array('success' => false, 'msg' => $refusal));
+		expect($GLOBALS['__test_db_calls'])->toBe(array());
+	}
+})->with(array(
+	'no devices realm'     => array(array('host.php'), array(), 5, 'You do not have permission to change graph mappings.'),
+	'graph not viewable'   => array(array(), array(5), 5, 'The graph does not exist or you may not view it.'),
+	'negative graph id'    => array(array(), array(), -3, 'The graph does not exist or you may not view it.'),
+	'mapping removed'      => array(array(), array(0), 0, null),
+	'viewable graph'       => array(array(), array(), 5, null),
+));
+
 it('attaches the latest comments to hosts in one batch', function () {
 	$GLOBALS['__test_db_results']['db_fetch_assoc_prepared']['FROM npc_hoststatus'] = [
 		['host_object_id' => 1, 'problem_has_been_acknowledged' => 1],

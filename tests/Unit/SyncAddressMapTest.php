@@ -57,7 +57,7 @@ function npc_address_cache_run($controller, $ip, $cache_id, $prepare = null) {
 	mkdir($base . '/cache', 0777, true);
 
 	if ($prepare !== null) {
-		$prepare($base . '/cache/npc_address_cache.json');
+		$prepare(npc_test_cache_file($base));
 	}
 
 	$restore                        = $GLOBALS['config']['base_path'];
@@ -235,12 +235,12 @@ it('rejects a shared address instead of selecting the last device', function () 
 	expect($found)->toBeFalse();
 });
 
-it('stores every address of each device in the JSON cache', function () {
+it('stores every address of each device in the address cache', function () {
 	$controller = npc_address_controller(npc_address_devices());
 
 	list($found, $base) = npc_address_cache_run($controller, '192.0.2.10', 'k1');
 
-	$cache = json_decode(file_get_contents($base . '/cache/npc_address_cache.json'), true);
+	$cache = npc_test_cache_read(npc_test_cache_file($base));
 
 	expect($found)->toBe('1');
 	expect($cache['key'])->toBe('k1');
@@ -276,10 +276,10 @@ it('rebuilds the map when the cached key differs', function () {
 	$controller = npc_address_controller(npc_address_devices());
 
 	list($found, $base) = npc_address_cache_run($controller, '2001:db8::20', 'k1', function ($file) {
-		file_put_contents($file, json_encode(array('version' => 2, 'key' => 'old', 'hosts' => array('192.0.2.10' => '1'))));
+		npc_test_cache_write($file, json_encode(array('version' => 2, 'key' => 'old', 'hosts' => array('192.0.2.10' => '1'))));
 	});
 
-	$cache = json_decode(file_get_contents($base . '/cache/npc_address_cache.json'), true);
+	$cache = npc_test_cache_read(npc_test_cache_file($base));
 
 	expect($found)->toBe('2');
 	expect($cache['key'])->toBe('k1');
@@ -306,7 +306,7 @@ it('refuses ambiguous shared addresses and conflicting multihomed matches', func
 it('rebuilds a pre-scope cache even when its import key matches', function () {
 	$GLOBALS['__test_db_results']['db_fetch_assoc']['FROM host'] = [['id' => '1', 'hostname' => 'fe80::1%eth0']];
 	[$found] = npc_address_cache_run(npc_address_controller(), 'fe80::1%eth0', 'same', function ($file) {
-		file_put_contents($file, json_encode(['key' => 'same', 'hosts' => ['fe80::1' => '2']]));
+		npc_test_cache_write($file, json_encode(['key' => 'same', 'hosts' => ['fe80::1' => '2']]));
 	});
 	expect($found)->toBe('1');
 });

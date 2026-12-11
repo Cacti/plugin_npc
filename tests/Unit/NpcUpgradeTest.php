@@ -35,7 +35,9 @@ it('runs the schema upgrade and prune, then updates plugin_config on a version d
 	$restore = $GLOBALS['config']['base_path'];
 	$base    = sys_get_temp_dir() . '/npc-upg-' . uniqid();
 	mkdir($base . '/plugins/npc', 0777, true);
+	mkdir($base . '/cache', 0777, true);
 	file_put_contents($base . '/plugins/npc/INFO', "[info]\nversion = 9.9.9\nname = npc\nauthor = x\n");
+	file_put_contents($base . '/cache/npc_address_cache.json', '{"version":2}');
 	$GLOBALS['config']['base_path'] = $base;
 
 	try {
@@ -43,6 +45,9 @@ it('runs the schema upgrade and prune, then updates plugin_config on a version d
 	} finally {
 		$GLOBALS['config']['base_path'] = $restore;
 	}
+
+	/* The address cache of earlier versions goes even if no import runs again */
+	expect(file_exists($base . '/cache/npc_address_cache.json'))->toBeFalse();
 
 	$updates = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
 		return stripos($call['sql'], 'UPDATE plugin_config') !== false;
@@ -52,6 +57,58 @@ it('runs the schema upgrade and prune, then updates plugin_config on a version d
 	expect($updates[0]['fn'])->toBe('db_execute_prepared');
 	expect($updates[0]['sql'])->not->toContain('9.9.9');
 	expect($updates[0]['params'])->toBe(['9.9.9', 'npc']);
+});
+
+it('logs an old address cache the upgrade cannot remove', function () {
+	$restore = $GLOBALS['config']['base_path'];
+	$base    = sys_get_temp_dir() . '/npc-upg-' . uniqid();
+	mkdir($base . '/cache/npc_address_cache.json', 0777, true);
+	$GLOBALS['config']['base_path'] = $base;
+	$GLOBALS['__test_cacti_log']    = array();
+
+	set_error_handler(static fn () => true); // swallow the expected unlink warning
+
+	try {
+		npc_upgrade_remove_legacy_cache();
+	} finally {
+		restore_error_handler();
+		$GLOBALS['config']['base_path'] = $restore;
+	}
+
+	expect(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('could not remove the old host import address cache ' . $base . '/cache/npc_address_cache.json');
+});
+
+it('registers the command realms on upgrade and grants a new one to the admin user only', function () {
+	$_SESSION['sess_user_id']              = 42;
+	$GLOBALS['__test_config']              = array('admin_user' => '1');
+	$GLOBALS['__test_registered_realms']   = array();
+	$registered                            = array('npc1.php' => 2);
+
+	/* npc1.php is registered already; npc2.php gets id 7 when it is registered */
+	$GLOBALS['__test_db_results']['db_fetch_cell_prepared']['FROM plugin_realms'] = function ($sql, $params) use (&$registered) {
+		$id = $registered[$params[1]] ?? '';
+
+		if ($params[1] === 'npc2.php') {
+			$registered['npc2.php'] = 7;
+		}
+
+		return $id;
+	};
+
+	try {
+		npc_upgrade_realms();
+	} finally {
+		$GLOBALS['__test_config'] = array();
+	}
+
+	expect(array_column($GLOBALS['__test_registered_realms'], 'enabled', 'file'))->toBe(array('npc1.php' => false, 'npc2.php' => false));
+
+	$grants = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return strpos($call['sql'], 'user_auth_realm') !== false;
+	}));
+
+	expect($grants)->toHaveCount(1);
+	expect($grants[0]['params'])->toBe(array('1', 107));
 });
 
 it('adds the importance column to the contacts table on upgrade', function () {

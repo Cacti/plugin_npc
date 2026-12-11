@@ -165,17 +165,17 @@ it('does nothing when its stand-in auth file is requested without the test envir
 	expect((string) $output)->toBe('');
 });
 
-it('treats an array given for a JSON request value as empty', function (string $name) {
+it('refuses an array given for a JSON request value before any query', function (string $name) {
 	$run = npc_e2e_run(array('get' => array('module' => 'logentries', 'action' => 'getLogs', 'p_searchString' => 'x', $name => array('a', 'b'))));
 
-	$count = npc_e2e_calls($run, 'db_fetch_cell_prepared');
-
 	expect($run['stderr'])->toBe('');
-	expect($count[0]['sql'])->not->toContain('LIKE');
+	expect(json_decode($run['stdout'], true))->toBe(array('success' => false, 'msg' => 'Invalid request parameter.'));
+	expect(npc_e2e_calls($run, 'db_fetch_cell_prepared'))->toBe(array());
+	expect(implode("\n", array_column(npc_e2e_calls($run, 'cacti_log'), 'message')))->toContain('rejected an array value for the request parameter ' . $name);
 })->with(array('p_searchFields', 'p_data'));
 
 it('reports a host import selection that is not a JSON object', function () {
-	$run = npc_e2e_run(array('get' => array('module' => 'sync', 'action' => 'getHosts', 'p_data' => array('x'))));
+	$run = npc_e2e_run(array('get' => array('module' => 'sync', 'action' => 'getHosts', 'p_data' => '["x"]')));
 
 	expect($run['stderr'])->toBe('');
 	expect(json_decode($run['stdout'], true)['success'])->toBeFalse();

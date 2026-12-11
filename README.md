@@ -14,11 +14,11 @@ This README describes the `develop` source branch.
 
 | Code | Plugin version | Minimum Cacti declared in `INFO` |
 | --- | --- | --- |
-| [Source branch](https://github.com/Cacti/plugin_npc/blob/develop/INFO) | 3.1 | 1.2.1 |
+| [Source branch](https://github.com/Cacti/plugin_npc/blob/develop/INFO) | 4.0 | 1.2.1 |
 
-No GitHub release is published for this repository. The source version above
-is not a published-release designation. Follow the development caveats and
-requirements in this README before deployment.
+Version 4.0 is the first version of this plugin published as a
+[GitHub release](https://github.com/Cacti/plugin_npc/releases). Follow the
+development caveats and requirements in this README before deployment.
 
 Install this plugin in **`<cacti-root>/plugins/npc`**, using the directory
 name `npc` rather than `plugin_npc`.
@@ -71,7 +71,10 @@ Unchecked hosts and services are shown as pending. Active downtime comes from
 Nagios's status depth, so future schedules do not hide maintenance already in
 progress and an untriggered flexible window is not shown as active downtime.
 Host imports preserve IPv6 interface zones and reject addresses that identify
-multiple Cacti devices. Existing address caches rebuild once for this change.
+multiple Cacti devices. The address map of the import is kept in
+`cache/npc_address_cache.php` in the Cacti directory, as JSON after a line that
+ends any web request for the file; the 4.0 upgrade removes the `npc_address_cache.json` of
+earlier versions.
 
 ## Importing Nagios hosts
 
@@ -115,12 +118,24 @@ you started:
   is shown, and commands are accepted, only when Remote Commands is enabled in
   the settings and the user holds the NPC Global Commands realm.
 
-  * Acknowledge Problem: sticky, send notification, persistent comment, author
-    and comment.
-  * Add Comment: persistent, author and comment.
+  * Acknowledge Problem: sticky, send notification, persistent comment and
+    comment.
+  * Add Comment: persistent and comment.
   * Schedule Downtime: start and end time, fixed or flexible with a duration,
-    author and comment.
+    and comment.
   * Schedule Check: the time of the check, forced or not.
+
+  The author of a comment, acknowledgement or downtime is always the Cacti
+  user who sends it; the Author field shows it and cannot be changed.
+
+* Every other Nagios external command, such as enabling or disabling
+  notifications for the whole Nagios process, shutting down or restarting
+  Nagios, submitting passive check results or changing check commands and
+  event handlers, is only accepted from a user who also holds the NPC Program
+  Commands realm. No screen sends these commands.
+
+* The graph linked to a host or service can only be changed by a user who
+  holds the Devices realm, and only to a graph the user may view.
 
 * The Comments screen lists host and service comments. The cross at the end of
   a host comment deletes it after a confirmation.
@@ -203,14 +218,20 @@ Grab the latest version of NPC from GitHub using the following steps:
 
    * **NPC** - the NPC tab and all of its screens.
 
-   * **NPC Global Commands** - sending commands to Nagios. The NPC realm alone
-     is not enough.
+   * **NPC Global Commands** - sending the commands of the command dialog to
+     Nagios: acknowledgements, comments, downtime, checks and host or service
+     notifications. The NPC realm alone is not enough.
+
+   * **NPC Program Commands** - every other Nagios external command, such as
+     shutting down Nagios or submitting passive check results. It is only
+     checked together with NPC Global Commands, and only administrators of the
+     monitoring server should hold it.
 
 7. You can find the NPC plugin options under Console > Configuration > Settings
    in the NPC tab.
 
 Installing creates 62 tables with the prefix `npc_` in the Cacti database, one
-column (`npc_host_object_id`) on the Cacti `host` table, the two realms, and the
+column (`npc_host_object_id`) on the Cacti `host` table, the three realms, and the
 settings `npc_date_format`, `npc_time_format` and `npc_log_level` with their
 defaults.
 
@@ -227,15 +248,18 @@ Settings > NPC.
   `/var/cache/naemon/live`, or `host:port` of a Livestatus TCP listener, for
   example `192.0.2.10:6557` or `[2001:db8::10]:6557`. A path has to be absolute
   and may not contain `.` or `..` segments; NPC only ever connects to it when it
-  is a socket.
+  is a socket. Livestatus over TCP has no authentication or encryption and
+  carries the Nagios commands in clear text, so let the listener accept only
+  the Cacti server, or use the Unix socket.
 
 * **Livestatus Timeout** - Seconds, 1 to 60, default 10, for connecting to
   Livestatus and receiving one answer. Answers larger than 16 MB are refused.
 
 * **Remote Commands** - Check the checkbox to enable remote commands (off by
   default). At the moment this is system wide. A user also needs the "NPC Global
-  Commands" realm (granted in the user's Realm Permissions) to execute commands;
-  the realm is checked by name, so no page of that name exists in the plugin
+  Commands" realm (granted in the user's Realm Permissions) to execute commands,
+  and the "NPC Program Commands" realm for the commands no screen sends; the
+  realms are checked by name, so no pages of those names exist in the plugin
   directory.
 
 * **Nagios Command File Path** - NDOUtils data source only. Add the path to the
@@ -270,11 +294,17 @@ Settings > NPC.
 ## Upgrading and uninstalling
 
 Replace the files (for example `git pull` in the plugin directory). When the
-version in `INFO` differs from the version Cacti has stored, the next load of
-Console > Configuration > Settings runs the schema upgrade, removes the files
-that `manifest.json` lists as tombstones together with the `tests` directory
-and `phpunit.xml`, resets the stored per user NPC settings and records the new
-version.
+version in `INFO` differs from the version Cacti has stored, the next page load
+of a logged-in user runs the schema upgrade, registers new realms, removes the
+files that `manifest.json` lists as tombstones together with the `tests`
+directory and `phpunit.xml`, resets the stored per user NPC settings and records
+the new version. A plugin directory that is a git checkout keeps `tests` and
+`phpunit.xml`.
+
+Upgrading to 4.0 adds the NPC Program Commands realm. Only the admin user is
+given it; grant it to any other user who sends Nagios commands that the
+command dialog does not offer, such as enabling or disabling notifications for
+all of Nagios.
 
 Disable and Uninstall are the same Plugins page icons, or `--disable` and
 `--uninstall` of `plugin_manage.php`. Uninstalling drops all `npc_` tables,
