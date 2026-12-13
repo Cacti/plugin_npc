@@ -1,6 +1,6 @@
 # ChangeLog
 
---- develop ---
+--- 4.0.1 ---
 
 * issue#99: Declare the Cacti and PHP versions the plugin needs: `INFO` now says `compat = 1.2.29` (was 1.2.1, which cannot run on PHP 8.2) and `php = 8.2`, and `setup.php` refuses to install or enable the plugin on an older PHP with a translated message in the Cacti log, as Thold does
 
