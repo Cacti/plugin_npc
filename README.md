@@ -14,7 +14,7 @@ This README describes the `develop` source branch.
 
 | Code | Plugin version | Minimum Cacti declared in `INFO` |
 | --- | --- | --- |
-| [Source branch](https://github.com/Cacti/plugin_npc/blob/develop/INFO) | 4.0 | 1.2.1 |
+| [Source branch](https://github.com/Cacti/plugin_npc/blob/develop/INFO) | 4.0 | 1.2.29 |
 
 Version 4.0 is the first version of this plugin published as a
 [GitHub release](https://github.com/Cacti/plugin_npc/releases). Follow the
@@ -158,10 +158,13 @@ and configure the NPC Plugin for Cacti.
 
 Below are the minimum requirements:
 
-- Cacti 1.2.1 or later in the 1.2 series (`compat` in the `INFO` file). The
-  CI workflow tests against the Cacti 1.2.x branch only.
-- PHP 8.2 or later. The CI workflow runs PHP 8.2 through 8.5 and includes a
-  non-blocking PHP 8.6 experimental job.
+- Cacti 1.2.29 or later in the 1.2 series (`compat` in the `INFO` file), the
+  same floor as the other Cacti plugins. Cacti 1.2.24 is the oldest release
+  that both supports PHP 8.2 and provides every core function and hook the
+  plugin calls. The CI workflow tests against the Cacti 1.2.x branch only.
+- PHP 8.2 or later (`php` in the `INFO` file). `setup.php` refuses to install
+  or enable the plugin on an older PHP and logs why. The CI workflow runs PHP
+  8.2 through 8.5 and includes a non-blocking PHP 8.6 experimental job.
 - MySQL or MariaDB, as required by Cacti.
 - One of:
   - Nagios 4 or Naemon with the Livestatus broker module (the tests use

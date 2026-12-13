@@ -50,6 +50,7 @@
 * issue#86: Count the unmapped hosts of each hostgroup once in the host import hostgroup list, through the selected data source; it read a key that is never returned and listed one entry per member host
 * issue#86: Send JSON responses as `application/json` and the host import and hash responses as `text/plain`; only the frame and the Import screens are `text/html`. Deleting all host or service comments now answers with JSON: success, or the first command that was refused
 * issue#88: Remove the unused `Controller::csvOutput()` method, which read an undefined variable and passed `fputcsv()` no escape argument (deprecated in PHP 8.4), and drop the `curl_close()` call that PHP 8.5 deprecates from the end-to-end test server helper
+* issue#99: Declare the Cacti and PHP versions the plugin needs: `INFO` now says `compat = 1.2.29` (was 1.2.1, which cannot run on PHP 8.2) and `php = 8.2`, and `setup.php` refuses to install or enable the plugin on an older PHP with a translated message in the Cacti log, as Thold does
 * issue: Register the NPC command realms on upgrade from a function Cacti accepts; current 1.2.x refuses realm registrations from the settings hook the upgrade runs in
 * issue: Keep the `tests` directory and `phpunit.xml` of a plugin directory that is a git checkout when an upgrade prunes files; the prune deleted a developer's uncommitted test changes
 * issue: Note in the Livestatus Address setting that Livestatus over TCP has no authentication or encryption
