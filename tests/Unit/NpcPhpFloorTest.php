@@ -65,7 +65,7 @@ it('declares the PHP and Cacti floors in INFO that the code and README state', f
 	expect(npc_php_supported(80200))->toBeTrue();
 	expect(npc_php_supported(80199))->toBeFalse();
 
-	// 1.2.23 is the first Cacti release with PHP 8.2 support; 1.2.31 is the latest release.
+	// The floor must include Cacti's PHP 8.2 fixes (1.2.23, 1.2.24) and cannot exceed a released version.
 	expect($info['info']['compat'])->toBe('1.2.29');
 	expect(version_compare($info['info']['compat'], '1.2.23', '>='))->toBeTrue();
 	expect(version_compare($info['info']['compat'], '1.2.31', '<='))->toBeTrue();

@@ -159,9 +159,9 @@ and configure the NPC Plugin for Cacti.
 Below are the minimum requirements:
 
 - Cacti 1.2.29 or later in the 1.2 series (`compat` in the `INFO` file), the
-  same floor as the other Cacti plugins. Cacti 1.2.24 is the oldest release
-  that both supports PHP 8.2 and provides every core function and hook the
-  plugin calls. The CI workflow tests against the Cacti 1.2.x branch only.
+  same floor as the other Cacti plugins. Every core function and hook the
+  plugin calls exists in Cacti 1.2.24, and Cacti's PHP 8.2 fixes landed in 1.2.23
+  and 1.2.24. The CI workflow tests against the Cacti 1.2.x branch only.
 - PHP 8.2 or later (`php` in the `INFO` file). `setup.php` refuses to install
   or enable the plugin on an older PHP and logs why. The CI workflow runs PHP
   8.2 through 8.5 and includes a non-blocking PHP 8.6 experimental job.
