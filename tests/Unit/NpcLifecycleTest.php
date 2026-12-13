@@ -30,7 +30,7 @@ it('parses the plugin INFO file into an info array', function () {
 	expect($info['name'])->toBe('npc');
 });
 
-it('reports the config as always valid', function () {
+it('reports the config as valid on a supported PHP', function () {
 	expect(plugin_npc_check_config())->toBeTrue();
 });
 

@@ -40,14 +40,56 @@ function plugin_npc_csp_nonce(): string {
 }
 
 /**
+ * Reports whether the running PHP meets this plugin's minimum, which INFO
+ * declares as `php`. Cacti reads no PHP requirement from INFO, so
+ * plugin_npc_install() and plugin_npc_check_config() enforce it: Cacti leaves
+ * a plugin whose install returns false with its hooks disabled and refuses to
+ * enable one whose check_config returns false.
+ *
+ * @param int|null $version_id A PHP_VERSION_ID to test; null tests the
+ *                             running interpreter.
+ *
+ * @return bool True when the PHP version is supported.
+ */
+function npc_php_supported(?int $version_id = null): bool {
+	return ($version_id ?? PHP_VERSION_ID) >= 80200;
+}
+
+/**
+ * Builds the message logged when the PHP version is not supported.
+ *
+ * @param int|null $version_id A PHP_VERSION_ID to describe; null describes
+ *                             the running interpreter.
+ *
+ * @return string The translated message naming the required and the running
+ *                version.
+ */
+function npc_php_unsupported_message(?int $version_id = null): string {
+	$version_id ??= PHP_VERSION_ID;
+
+	return sprintf(__('ERROR: NPC requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin.', 'npc'), '8.2', sprintf('%d.%d.%d', intdiv($version_id, 10000), intdiv($version_id % 10000, 100), $version_id % 100));
+}
+
+/**
  * Called after install
  *
  * if return true, plugin will be installed but disabled
  * if return false, plugin will be waiting configuration
  *
+ * Refuses (false) and logs why when the PHP version is not supported.
+ *
+ * @param int|null $php_version_id A PHP_VERSION_ID to test instead of the
+ *                                 running interpreter's; for tests.
+ *
  * @return  bool
  */
-function plugin_npc_check_config() {
+function plugin_npc_check_config(?int $php_version_id = null) {
+	if (!npc_php_supported($php_version_id)) {
+		cacti_log(npc_php_unsupported_message($php_version_id), false, 'NPC');
+
+		return false;
+	}
+
 	return true;
 }
 
@@ -61,7 +103,20 @@ function plugin_npc_version() {
 	return $info['info'];
 }
 
-function plugin_npc_install() {
+/**
+ * Installs the plugin: creates its tables and registers its realms and hooks.
+ * Refuses before touching anything when the PHP version is not supported.
+ *
+ * @param int|null $php_version_id A PHP_VERSION_ID to test instead of the
+ *                                 running interpreter's; for tests.
+ *
+ * @return false|null False when PHP is below the plugin minimum.
+ */
+function plugin_npc_install(?int $php_version_id = null) {
+	if (!plugin_npc_check_config($php_version_id)) {
+		return false;
+	}
+
 	npc_setup_tables();
 
 	api_plugin_register_realm('npc', 'npc.php', 'NPC', 1);

@@ -1,5 +1,9 @@
 # ChangeLog
 
+--- develop ---
+
+* issue#99: Declare the Cacti and PHP versions the plugin needs: `INFO` now says `compat = 1.2.29` (was 1.2.1, which cannot run on PHP 8.2) and `php = 8.2`, and `setup.php` refuses to install or enable the plugin on an older PHP with a translated message in the Cacti log, as Thold does
+
 --- 4.0 ---
 
 * security: Require the new NPC Program Commands realm for every Nagios external command the command dialog does not send, such as shutting down or restarting Nagios, submitting passive check results, changing check commands and event handlers or disabling notifications for all of Nagios; the NPC Global Commands realm accepted all of the about 170 commands NPC knows
