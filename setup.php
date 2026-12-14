@@ -67,7 +67,7 @@ function npc_php_supported(?int $version_id = null): bool {
 function npc_php_unsupported_message(?int $version_id = null): string {
 	$version_id ??= PHP_VERSION_ID;
 
-	return sprintf(__('ERROR: NPC requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin.', 'npc'), '8.2', sprintf('%d.%d.%d', intdiv($version_id, 10000), intdiv($version_id % 10000, 100), $version_id % 100));
+	return __('ERROR: NPC requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin.', '8.2', sprintf('%d.%d.%d', intdiv($version_id, 10000), intdiv($version_id % 10000, 100), $version_id % 100), 'npc');
 }
 
 /**

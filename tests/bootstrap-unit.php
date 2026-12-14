@@ -325,10 +325,8 @@ if (!function_exists('html_escape')) {
 
 if (!function_exists('__')) {
 	function __($text, ...$args) {
-		$count = substr_count($text, '%') - 2 * substr_count($text, '%%');
-
-		if ($count > 0 && count($args) >= $count) {
-			return vsprintf($text, array_slice($args, 0, $count));
+		if ($args && preg_match('/%(?:\d+\$)?[sd]/', str_replace('%%', '', $text))) {
+			return vsprintf($text, $args);
 		}
 
 		return $text;
