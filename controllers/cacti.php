@@ -119,12 +119,12 @@ class NpcCactiController extends Controller {
 	/**
 	 * generateHash
 	 *
-	 * Generates a unique has for populating the hash column
+	 * Generates a unique value for populating the hash column
 	 *
-	 * @return string   a 128-bit, hexadecimal hash
+	 * @return string   a random 128-bit value, hexadecimal
 	 */
 	function generateHash() {
-		return md5(session_id() . microtime() . rand(0,1000));
+		return bin2hex(random_bytes(16));
 	}
 
 	/**

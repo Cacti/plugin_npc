@@ -99,3 +99,33 @@ it('refuses the data input method to a user without the realm whatever the input
 	'service check' => array(array('host' => 'web1', 'service' => 'Load', 'object_id' => '12')),
 	'nothing'       => array(array()),
 ));
+
+it('gives every data input method and field its own random hash', function () {
+	$GLOBALS['__test_db_results']['db_fetch_assoc_prepared']['FROM npc_hostchecks'] = array(array('perfdata' => 'rta=0.5ms;100;200;0;10 pl=0%'));
+
+	// Without its random part, a hash made from the clock repeats within a microsecond.
+	mt_srand(1);
+	$controller = new NpcCactiController();
+	$hashes     = array();
+
+	for ($i = 0; $i < 20000; $i++) {
+		$hashes[] = $controller->generateHash();
+	}
+
+	expect(array_unique($hashes))->toHaveCount(20000);
+	expect(preg_grep('/^[0-9a-f]{32}$/', $hashes))->toHaveCount(20000);
+
+	$controller->addDataInputMethod(array('host' => 'web1', 'object_id' => '12'));
+
+	$used = array($GLOBALS['__test_sql_save'][0]['row']['hash']);
+
+	foreach ($GLOBALS['__test_db_calls'] as $call) {
+		if (strpos($call['sql'], 'INSERT INTO data_input_fields') !== false) {
+			$used[] = $call['params'][0];
+		}
+	}
+
+	expect($used)->toHaveCount(3);
+	expect(array_unique($used))->toHaveCount(3);
+	expect(preg_grep('/^[0-9a-f]{32}$/', $used))->toHaveCount(3);
+});
