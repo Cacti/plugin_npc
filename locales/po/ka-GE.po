@@ -4,19 +4,7 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr ""
-"Project-Id-Version: Cacti\n"
-"Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-10 19:44-0500\n"
-"PO-Revision-Date: 2026-11-26 05:53+0000\n"
-"Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
-"Language-Team: Georgian <https://translate.cacti.net/projects/cacti/npc/ka/>\n"
-"Language: ka-GE\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: Cacti\nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-10 19:44-0500\nPO-Revision-Date: 2026-12-15 08:18+0000\nLast-Translator: Ekaterine papava <papava.e@gtu.ge>\nLanguage-Team: Georgian <https://translate.cacti.net/projects/cacti/npc/ka/>\nLanguage: ka-GE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: controllers/cacti.php
 msgid "You do not have permission to create data input methods."
@@ -47,7 +35,7 @@ msgstr "არა"
 
 #: controllers/hosts.php controllers/nagios.php controllers/services.php
 msgid "Yes"
-msgstr "დიახ"
+msgstr "კი"
 
 #: controllers/hosts.php controllers/services.php
 msgid "N/A"
@@ -67,17 +55,15 @@ msgstr ""
 
 #: controllers/import.php
 msgid "Address"
-msgstr ""
+msgstr "მისამართი"
 
 #: controllers/import.php
 msgid "Alias"
-msgstr ""
+msgstr "ფსევდონიმი"
 
 #: controllers/import.php controllers/layout.php
-#, fuzzy
-#| msgid "Hosts"
 msgid "Host"
-msgstr "ჰოსტები"
+msgstr "ჰოსტი"
 
 #: controllers/import.php
 msgid "Device Template for new devices:"
@@ -85,7 +71,7 @@ msgstr ""
 
 #: controllers/import.php
 msgid "Continue"
-msgstr ""
+msgstr "გაგრძელება"
 
 #: controllers/import.php
 msgid "Select at least one Nagios host and a valid Device Template."
@@ -98,7 +84,7 @@ msgstr ""
 
 #: controllers/import.php controllers/layout.php
 msgid "Import"
-msgstr ""
+msgstr "შემოტანა"
 
 #: controllers/import.php
 msgid "Left out: the address matches more than one Cacti device"
@@ -115,7 +101,7 @@ msgstr ""
 
 #: controllers/import.php controllers/layout.php
 msgid "Cancel"
-msgstr ""
+msgstr "გაუქმება"
 
 #: controllers/import.php
 #, php-format
@@ -128,10 +114,8 @@ msgid "%s: mapped to Cacti device %s"
 msgstr ""
 
 #: controllers/import.php controllers/sync.php
-#, fuzzy
-#| msgid "You do not have permission to create data input methods."
 msgid "You do not have permission to add devices"
-msgstr "თქვენ არ გაქვთ მონაცემთა შეყვანის მეთოდების შექმნის უფლება."
+msgstr "თქვენ არ გაქვთ უფლება, მოწყობილობები დაამატოთ"
 
 #: controllers/layout.php
 msgid "Dashboard"
@@ -163,37 +147,35 @@ msgstr "პროცესის ინფორმაცია"
 
 #: controllers/layout.php
 msgid "Up"
-msgstr ""
+msgstr "ჩართ"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Downtime"
 msgid "Down"
-msgstr "უმოქმედობის დრო"
+msgstr "გამორთ"
 
 #: controllers/layout.php
 msgid "Unreachable"
-msgstr ""
+msgstr "ხელმიუწვდომელია"
 
 #: controllers/layout.php
 msgid "Pending"
-msgstr ""
+msgstr "რიგში"
 
 #: controllers/layout.php
 msgid "Ok"
-msgstr ""
+msgstr "კარგი"
 
 #: controllers/layout.php
 msgid "Warning"
-msgstr ""
+msgstr "გაფრთხილება"
 
 #: controllers/layout.php
 msgid "Critical"
-msgstr ""
+msgstr "კრიტიკული"
 
 #: controllers/layout.php
 msgid "Unknown"
-msgstr ""
+msgstr "უცნობი"
 
 #: controllers/layout.php
 msgid "Host Status Details For All Hosts"
@@ -219,7 +201,7 @@ msgstr ""
 
 #: controllers/layout.php
 msgid "All Types"
-msgstr ""
+msgstr "ყველა ტიპი"
 
 #: controllers/layout.php
 msgid "Last Updated:"
@@ -244,28 +226,24 @@ msgid "No records found."
 msgstr ""
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Services"
 msgid "Service"
-msgstr "სერვისები"
+msgstr "სერვისი"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Status Detail"
 msgid "Status"
-msgstr "სტატუსის დეტალები"
+msgstr "სტატუსი"
 
 #: controllers/layout.php
 msgid "Last Check"
-msgstr ""
+msgstr "ბოლო შემოწმება"
 
 #: controllers/layout.php
 msgid "Duration"
-msgstr ""
+msgstr "ხანგრძლივობა"
 
 #: controllers/layout.php
 msgid "Attempt"
-msgstr ""
+msgstr "მცდელობა"
 
 #: controllers/layout.php
 #, fuzzy
@@ -275,49 +253,39 @@ msgstr "ინფორმაცის სერვისის/ჰოსტი�
 
 #: controllers/layout.php
 msgid "Graph"
-msgstr ""
+msgstr "გრაფიკი"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Comments"
 msgid "Commands"
-msgstr "კომენტარები"
+msgstr "ბრძანებები"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Comments"
 msgid "Command:"
-msgstr "კომენტარები"
+msgstr "ბრძანება:"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Hosts"
 msgid "Host:"
-msgstr "ჰოსტები"
+msgstr "ჰოსტი:"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Services"
 msgid "Service:"
-msgstr "სერვისები"
+msgstr "სერვისი:"
 
 #: controllers/layout.php
 msgid "Author:"
-msgstr ""
+msgstr "ავტორი:"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Comments"
 msgid "Comment:"
-msgstr "კომენტარები"
+msgstr "კომენტარი:"
 
 #: controllers/layout.php
 msgid "Options:"
-msgstr ""
+msgstr "პარამეტრები:"
 
 #: controllers/layout.php
 msgid "Sticky"
-msgstr ""
+msgstr "წებოვანი"
 
 #: controllers/layout.php
 msgid "Send Notification"
@@ -329,7 +297,7 @@ msgstr ""
 
 #: controllers/layout.php
 msgid "Persistent"
-msgstr ""
+msgstr "უცვლელი"
 
 #: controllers/layout.php
 msgid "Start Time:"
@@ -341,15 +309,15 @@ msgstr ""
 
 #: controllers/layout.php
 msgid "Type:"
-msgstr ""
+msgstr "ტიპი:"
 
 #: controllers/layout.php
 msgid "Fixed"
-msgstr ""
+msgstr "უძრავი"
 
 #: controllers/layout.php
 msgid "Flexible"
-msgstr ""
+msgstr "მოქნილი"
 
 #: controllers/layout.php
 msgid "Flexible Duration:"
@@ -357,11 +325,11 @@ msgstr ""
 
 #: controllers/layout.php
 msgid "Hours"
-msgstr ""
+msgstr "საათი"
 
 #: controllers/layout.php
 msgid "Minutes"
-msgstr ""
+msgstr "წუთი"
 
 #: controllers/layout.php
 msgid "Check Time:"
@@ -393,27 +361,23 @@ msgstr ""
 
 #: controllers/layout.php
 msgid "Enable Notifications"
-msgstr ""
+msgstr "გაფრთხილებების ჩართვა"
 
 #: controllers/layout.php
 msgid "Disable Notifications"
 msgstr ""
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Remote Commands"
 msgid "Host Command:"
-msgstr "დაშორებული ბრძანებები"
+msgstr "ჰოსტის ბრძანება:"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Service Icons"
 msgid "Service Command:"
-msgstr "სერვისის ხატულები"
+msgstr "სერვისის ნრძანება:"
 
 #: controllers/layout.php
 msgid "Submit"
-msgstr ""
+msgstr "გადაცემა"
 
 #: controllers/layout.php
 msgid "Enter an author."
@@ -485,10 +449,8 @@ msgid "The host already existed in Cacti with device ID: %s"
 msgstr ""
 
 #: controllers/sync.php
-#, fuzzy
-#| msgid "Invalid module requested."
 msgid "Invalid import parameters"
-msgstr "მოთხოვნილია არასწორი მოდული."
+msgstr "შემოტანის არასწორი პარამეტრები"
 
 #: controllers/sync.php
 msgid "A failure occurred during import."
@@ -634,7 +596,7 @@ msgstr "ზოგადი პარამეტრები"
 
 #: setup.php
 msgid "Data Source"
-msgstr ""
+msgstr "მონაცემების წყარო"
 
 #: setup.php
 msgid "Where NPC reads the Nagios status from. Livestatus asks a running Nagios 4 or Naemon directly. The NDOUtils tables are the legacy source that NDOUtils fills in the Cacti database."
@@ -646,7 +608,7 @@ msgstr ""
 
 #: setup.php
 msgid "Livestatus"
-msgstr ""
+msgstr "სიცოცხლის სტატუსი"
 
 #: setup.php
 msgid "Livestatus Address"
