@@ -14,10 +14,11 @@ This README describes the `develop` source branch.
 
 | Code | Plugin version | Minimum Cacti declared in `INFO` |
 | --- | --- | --- |
+| [4.0.2 release](https://github.com/Cacti/plugin_npc/releases/tag/v4.0.2) | 4.0.2 | 1.2.29 |
 | [4.0.1 release](https://github.com/Cacti/plugin_npc/releases/tag/v4.0.1) | 4.0.1 | 1.2.29 |
-| [Source branch](https://github.com/Cacti/plugin_npc/blob/develop/INFO) | 4.0.1 | 1.2.29 |
+| [Source branch](https://github.com/Cacti/plugin_npc/blob/develop/INFO) | 4.0.2 | 1.2.29 |
 
-Version 4.0.1 is the current release; 4.0 was the first version of this plugin
+Version 4.0.2 is the current release; 4.0 was the first version of this plugin
 published as a [GitHub release](https://github.com/Cacti/plugin_npc/releases).
 Follow the development caveats and requirements in this README before
 deployment.
