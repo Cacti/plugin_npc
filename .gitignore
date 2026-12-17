@@ -1,4 +1,5 @@
-locales/po/*.mo
 .omc/
-locales/po/*.po
-locales/LC_MESSAGES/*.mo
+
+# PHPUnit cache and coverage output (phpunit.xml cacheDirectory; coverage/clover.xml)
+/.phpunit.cache/
+/coverage/
