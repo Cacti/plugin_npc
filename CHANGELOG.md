@@ -1,8 +1,9 @@
 # ChangeLog
 
---- develop ---
+--- 4.0.2 ---
 
 * issue#103: Log the required and running PHP versions without a formatting error when installation or activation is refused
+* issue#105: Give every data input method and field that NPC creates its own hash, so two created at the same moment no longer share one
 
 --- 4.0.1 ---
 
