@@ -4,7 +4,7 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr "Project-Id-Version: Cacti\nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-10 19:44-0500\nPO-Revision-Date: 2026-12-15 08:18+0000\nLast-Translator: Ekaterine papava <papava.e@gtu.ge>\nLanguage-Team: Georgian <https://translate.cacti.net/projects/cacti/npc/ka/>\nLanguage: ka-GE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: Cacti\nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-10 19:44-0500\nPO-Revision-Date: 2026-12-18 17:18+0000\nLast-Translator: Ekaterine papava <papava.e@gtu.ge>\nLanguage-Team: Georgian <https://translate.cacti.net/projects/cacti/npc/ka/>\nLanguage: ka-GE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: controllers/cacti.php
 msgid "You do not have permission to create data input methods."
@@ -214,7 +214,7 @@ msgstr ""
 
 #: controllers/layout.php
 msgid "Problems only"
-msgstr ""
+msgstr "მხოლოდ, პრობლემები"
 
 #: controllers/layout.php
 #, php-format
@@ -612,7 +612,7 @@ msgstr "სიცოცხლის სტატუსი"
 
 #: setup.php
 msgid "Livestatus Address"
-msgstr ""
+msgstr "Livestatus-ის მისამართი"
 
 #: setup.php
 msgid "The Livestatus Unix socket, for example /var/cache/naemon/live, or host:port of a Livestatus TCP listener, for example 192.0.2.10:6557 or [2001:db8::10]:6557. Livestatus over TCP has no authentication or encryption and carries the Nagios commands in clear text, so limit the listener to this Cacti server."
