@@ -320,7 +320,7 @@ it('runs the upgrade against the real tables when the stored version is old', fu
 	expect(npc_db_settings_users($pdo))->not->toContain(987654322);
 	expect(file_exists($base . '/plugins/npc/tests'))->toBeFalse();
 	expect(is_dir($realTests))->toBeTrue();
-	expect(is_dir(dirname(__DIR__) . '/Integration'))->toBeTrue();
+	expect(is_dir(dirname(__DIR__) . '/integration'))->toBeTrue();
 });
 
 /** Insert one host and service with both original and retained host configuration. */

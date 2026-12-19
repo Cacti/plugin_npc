@@ -14,10 +14,10 @@
     </php>
     <testsuites>
         <testsuite name="Plugin NPC">
-            <directory>tests/Security</directory>
-            <directory>tests/Unit</directory>
-            <directory>tests/Integration</directory>
-            <directory>tests/E2E</directory>
+            <directory suffix="_test.php">tests/security</directory>
+            <directory suffix="_test.php">tests/unit</directory>
+            <directory suffix="_test.php">tests/integration</directory>
+            <directory suffix="_test.php">tests/e2e</directory>
         </testsuite>
     </testsuites>
 
@@ -30,8 +30,8 @@
         <include>
             <file>setup.php</file>
             <file>nagioscmd.php</file>
-            <directory suffix=".php">controllers</directory>
-            <directory suffix=".php">includes</directory>
+            <directory suffix="_test.php">controllers</directory>
+            <directory suffix="_test.php">includes</directory>
         </include>
     </source>
 </phpunit>
