@@ -7,7 +7,7 @@
 
 /*
  * Unit coverage for controllers/hosts.php. The query semantics are checked
- * against MariaDB in tests/Integration/NpcDatabaseTest.php.
+ * against MariaDB in tests/integration/npc_database_test.php.
  */
 
 beforeAll(function () {

@@ -32,8 +32,8 @@ function npc_prune_fixture(array $manifest, bool $git = true): string {
 
 	mkdir($plugin . '/include', 0777, true);
 	file_put_contents($plugin . '/include/old.php', "<?php\n");
-	mkdir($plugin . '/tests/Unit', 0777, true);
-	file_put_contents($plugin . '/tests/Unit/SomeTest.php', "<?php\n");
+	mkdir($plugin . '/tests/unit', 0777, true);
+	file_put_contents($plugin . '/tests/unit/SomeTest.php', "<?php\n");
 	mkdir($plugin . '/userdata', 0777, true);
 	file_put_contents($plugin . '/userdata/keep.dat', 'keep');
 	mkdir($plugin . '/includes', 0777, true);
@@ -80,7 +80,7 @@ it('removes tombstoned paths, keeps whitelist/.git/expected, logs strays', funct
 	// Tombstones are gone; a git checkout keeps its tests/ tree and phpunit.xml.
 	expect(is_dir($plugin . '/include'))->toBeFalse();
 	expect(is_file($plugin . '/oldfile.php'))->toBeFalse();
-	expect(is_file($plugin . '/tests/Unit/SomeTest.php'))->toBeTrue();
+	expect(is_file($plugin . '/tests/unit/SomeTest.php'))->toBeTrue();
 	expect(is_file($plugin . '/phpunit.xml'))->toBeTrue();
 
 	// Whitelisted user data, VCS metadata, and expected files are untouched.
@@ -141,7 +141,7 @@ it('keeps the tests/ tree of a git worktree, whose .git is a file', function () 
 		$GLOBALS['config']['base_path'] = $restore;
 	}
 
-	expect(is_file($plugin . '/tests/Unit/SomeTest.php'))->toBeTrue();
+	expect(is_file($plugin . '/tests/unit/SomeTest.php'))->toBeTrue();
 	expect(is_file($plugin . '/phpunit.xml'))->toBeTrue();
 });
 

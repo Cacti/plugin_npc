@@ -8,8 +8,8 @@
 /*
  * Cacti's database layer sends bound values to MariaDB as strings, and a
  * quoted LIMIT value is a syntax error. The listings therefore write the
- * paging values into the statement as integers. tests/Integration/
- * NpcDatabaseTest.php runs the same statements against MariaDB.
+ * paging values into the statement as integers. tests/integration/
+ * npc_database_test.php runs the same statements against MariaDB.
  */
 
 beforeAll(function () {

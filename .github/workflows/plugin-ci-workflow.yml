@@ -52,7 +52,7 @@ jobs:
         if [ -n "$BASE_REF" ]; then php tests/bin/check-i18n-pot.php "$BASE_REF"; fi
         echo -n "1.2.x" | sudo tee tests/.cacti-version > /dev/null
 
-        # tests/E2E/LivestatusServerTest.php drives a real Naemon through Livestatus.
+        # tests/e2e/livestatus_server_test.php drives a real Naemon through Livestatus.
         # The image pins its base by digest and the Naemon packages by version and
         # signing key; see tests/naemon/Dockerfile. The runner is discarded after the
         # job, so the container is not stopped.

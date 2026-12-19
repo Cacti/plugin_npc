@@ -8,7 +8,7 @@
 /*
  * End-to-end coverage of npc.php, the front controller every NPC request goes
  * through. Each test runs the real npc.php and the real controllers in a PHP
- * subprocess; tests/E2E/support/front-controller-auth.php replaces only the
+ * subprocess; tests/e2e/support/front-controller-auth.php replaces only the
  * session, the database and the page chrome, and Cacti's own request helpers
  * do the validation and sanitizing.
  */

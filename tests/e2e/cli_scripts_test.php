@@ -8,7 +8,7 @@
 /*
  * End-to-end coverage of the command line scripts Cacti data input methods
  * run to read Nagios perfdata. Each test runs the real script in a PHP
- * subprocess against the sandbox described in tests/E2E/support/harness.php.
+ * subprocess against the sandbox described in tests/e2e/support/harness.php.
  */
 
 require_once __DIR__ . '/support/harness.php';

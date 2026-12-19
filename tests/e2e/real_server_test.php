@@ -23,7 +23,7 @@
 
 require_once __DIR__ . '/support/harness.php';
 require_once __DIR__ . '/support/server.php';
-require_once dirname(__DIR__) . '/Integration/support/database.php';
+require_once dirname(__DIR__) . '/integration/support/database.php';
 
 beforeAll(function () {
 	$GLOBALS['npc_rs'] = array('skip' => null);
