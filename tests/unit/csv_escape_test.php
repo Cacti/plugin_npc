@@ -71,7 +71,7 @@ test('the end-to-end HTTP helper makes a request without raising a deprecation',
 
 				return true;
 			});
-			require $root . '/tests/E2E/support/server.php';
+			require $root . '/tests/e2e/support/server.php';
 			$jar    = tempnam(sys_get_temp_dir(), 'npc-jar-');
 			$result = npc_http(['base' => 'http://127.0.0.1:' . $port], 'GET', '/', [], $jar, 'deprecation-check');
 			unlink($jar);

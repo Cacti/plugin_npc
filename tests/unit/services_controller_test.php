@@ -8,7 +8,7 @@
 /*
  * Unit coverage for the service listing query in controllers/services.php.
  * The row counts are checked against MariaDB in
- * tests/Integration/NpcDatabaseTest.php.
+ * tests/integration/npc_database_test.php.
  */
 
 beforeAll(function () {

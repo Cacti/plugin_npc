@@ -20,7 +20,7 @@
 
 require_once __DIR__ . '/support/harness.php';
 require_once __DIR__ . '/support/server.php';
-require_once dirname(__DIR__) . '/Integration/support/database.php';
+require_once dirname(__DIR__) . '/integration/support/database.php';
 require_once dirname(__DIR__, 2) . '/includes/livestatus.php';
 
 beforeAll(function () {
@@ -332,7 +332,7 @@ it('acknowledges a service problem through Livestatus', function () {
 
 	/* the dialog's Sticky box is sent as type 2, which Naemon takes as a
 	   sticky acknowledgement; Naemon also reads 1 as sticky, Nagios Core
-	   does not, so tests/Unit/NagiosCmdValidationTest.php checks the 2 */
+	   does not, so tests/unit/nagios_cmd_validation_test.php checks the 2 */
 	expect(npc_ls_naemon('services', array('acknowledgement_type'), array(NpcLql::filter('host_name', '=', 'web1'), NpcLql::filter('description', '=', 'Disk')))[0]['acknowledgement_type'])->toBe(2);
 
 	$listed = npc_ls_request('viewer', 'GET', array('module' => 'services', 'action' => 'getServices', 'p_state' => 'warning', 'limit' => '50'));
