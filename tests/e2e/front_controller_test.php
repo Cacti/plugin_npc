@@ -197,9 +197,9 @@ it('does nothing when a test helper is run without the test environment', functi
 	expect((string) shell_exec($command))->toBe('');
 	expect(glob($dir . '/*'))->toBe(array());
 })->with(array(
-	'stand-in auth file' => array('E2E/support/front-controller-auth.php'),
-	'coverage recorder'  => array('E2E/support/coverage-prepend.php'),
-	'subprocess runner'  => array('E2E/support/harness.php'),
-	'web server runner'  => array('E2E/support/server.php'),
-	'database helper'    => array('Integration/support/database.php'),
+	'stand-in auth file' => array('e2e/support/front-controller-auth.php'),
+	'coverage recorder'  => array('e2e/support/coverage-prepend.php'),
+	'subprocess runner'  => array('e2e/support/harness.php'),
+	'web server runner'  => array('e2e/support/server.php'),
+	'database helper'    => array('integration/support/database.php'),
 ));
