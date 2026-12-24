@@ -30,8 +30,8 @@
         <include>
             <file>setup.php</file>
             <file>nagioscmd.php</file>
-            <directory suffix="_test.php">controllers</directory>
-            <directory suffix="_test.php">includes</directory>
+            <directory suffix=".php">controllers</directory>
+            <directory suffix=".php">includes</directory>
         </include>
     </source>
 </phpunit>
