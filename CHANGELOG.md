@@ -4,6 +4,7 @@
 
 * issue#103: Log the required and running PHP versions without a formatting error when installation or activation is refused
 * issue#105: Give every data input method and field that NPC creates its own hash, so two created at the same moment no longer share one
+* issue#111: Include controller and helper PHP files in Pest coverage reports
 
 --- 4.0.1 ---
 
