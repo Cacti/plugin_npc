@@ -4,19 +4,7 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr ""
-"Project-Id-Version: \n"
-"Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-10 19:44-0500\n"
-"PO-Revision-Date: 2026-11-16 07:18+0000\n"
-"Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
-"Language-Team: Swedish <https://translate.cacti.net/projects/cacti/npc/sv/>\n"
-"Language: sv-SE\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-10 19:44-0500\nPO-Revision-Date: 2026-12-26 12:11+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/npc/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: controllers/cacti.php
 msgid "You do not have permission to create data input methods."
@@ -27,14 +15,12 @@ msgid "None"
 msgstr "Ingen"
 
 #: controllers/controller.php
-#, fuzzy
-#| msgid "You do not have permission to execute this command."
 msgid "You do not have permission to change graph mappings."
-msgstr "Du har inte behörighet att utföra detta kommando."
+msgstr "Du har inte behörighet att ändra grafkopplingar."
 
 #: controllers/controller.php
 msgid "The graph does not exist or you may not view it."
-msgstr ""
+msgstr "Grafen finns inte eller så saknar du behörighet att visa den."
 
 #: controllers/controller.php
 #, php-format
@@ -55,83 +41,79 @@ msgstr "Inte tillämpligt"
 
 #: controllers/import.php
 msgid "Import Nagios Hosts"
-msgstr ""
+msgstr "Importera Nagios-värdar"
 
 #: controllers/import.php
 msgid "Every Nagios host is mapped to a Cacti device."
-msgstr ""
+msgstr "Varje Nagios-värd är kopplat till ett Cacti-värd."
 
 #: controllers/import.php
 msgid "Select all"
-msgstr ""
+msgstr "Välj alla"
 
 #: controllers/import.php
 msgid "Address"
-msgstr ""
+msgstr "Adress"
 
 #: controllers/import.php
 msgid "Alias"
-msgstr ""
+msgstr "Alias"
 
 #: controllers/import.php controllers/layout.php
-#, fuzzy
-#| msgid "Hosts"
 msgid "Host"
-msgstr "Värdar"
+msgstr "Värd"
 
 #: controllers/import.php
 msgid "Device Template for new devices:"
-msgstr ""
+msgstr "Enhetsmall för nya enheter:"
 
 #: controllers/import.php
 msgid "Continue"
-msgstr ""
+msgstr "Fortsätt"
 
 #: controllers/import.php
 msgid "Select at least one Nagios host and a valid Device Template."
-msgstr ""
+msgstr "Välj minst en Nagios-värd och en giltig enhetsmall."
 
 #: controllers/import.php
 #, php-format
 msgid "Click Continue to import these Nagios hosts. New devices use the Device Template %s."
-msgstr ""
+msgstr "Klicka på Fortsätt för att importera dessa Nagios-värdar. Nya enheter använder enhetsmallen %s."
 
 #: controllers/import.php controllers/layout.php
 msgid "Import"
-msgstr ""
+msgstr "Importera"
 
 #: controllers/import.php
 msgid "Left out: the address matches more than one Cacti device"
-msgstr ""
+msgstr "Utelämnad. Adressen matchar flera Cacti-enheter."
 
 #: controllers/import.php
 #, php-format
 msgid "Mapped to the existing device %s"
-msgstr ""
+msgstr "Kopplat till befintligt värd %s"
 
 #: controllers/import.php
 msgid "A new device is added"
-msgstr ""
+msgstr "Ett nytt värd har tillagts"
 
 #: controllers/import.php controllers/layout.php
 msgid "Cancel"
-msgstr ""
+msgstr "Avbryt"
 
 #: controllers/import.php
 #, php-format
 msgid "%s: added as Cacti device %s"
-msgstr ""
+msgstr "%s: tillagd som Cacti-enhet %s"
 
 #: controllers/import.php
 #, php-format
 msgid "%s: mapped to Cacti device %s"
-msgstr ""
+msgstr "%s: kopplad till Cacti-enhet %s"
 
 #: controllers/import.php controllers/sync.php
-#, fuzzy
-#| msgid "You do not have permission to create data input methods."
 msgid "You do not have permission to add devices"
-msgstr "Du har inte behörighet att skapa datainmatningsmetoder."
+msgstr "Du har inte behörighet att lägga till enheter"
 
 #: controllers/layout.php
 msgid "Dashboard"
@@ -151,7 +133,7 @@ msgstr "Kommentarer"
 
 #: controllers/layout.php
 msgid "Downtime"
-msgstr "Driftstopp"
+msgstr "Avbrottstid"
 
 #: controllers/layout.php
 msgid "Event Log"
@@ -163,285 +145,257 @@ msgstr "Processinformation"
 
 #: controllers/layout.php
 msgid "Up"
-msgstr ""
+msgstr "Uppe"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Downtime"
 msgid "Down"
-msgstr "Driftstopp"
+msgstr "Nere"
 
 #: controllers/layout.php
 msgid "Unreachable"
-msgstr ""
+msgstr "Oåtkomlig"
 
 #: controllers/layout.php
 msgid "Pending"
-msgstr ""
+msgstr "Väntande"
 
 #: controllers/layout.php
 msgid "Ok"
-msgstr ""
+msgstr "OK"
 
 #: controllers/layout.php
 msgid "Warning"
-msgstr ""
+msgstr "Varning"
 
 #: controllers/layout.php
 msgid "Critical"
-msgstr ""
+msgstr "Kritiskt"
 
 #: controllers/layout.php
 msgid "Unknown"
-msgstr ""
+msgstr "Okänd"
 
 #: controllers/layout.php
 msgid "Host Status Details For All Hosts"
-msgstr ""
+msgstr "Statusinformation för alla värdar"
 
 #: controllers/layout.php
 msgid "Service Status Details For All Hosts"
-msgstr ""
+msgstr "Tjänsternas status för alla värdar"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Status Detail"
 msgid "Host Status Totals"
-msgstr "Statusdetalj"
+msgstr "Sammanlagd värdstatus"
 
 #: controllers/layout.php
 msgid "Service Status Totals"
-msgstr ""
+msgstr "Sammanlagd tjänststatus"
 
 #: controllers/layout.php
 msgid "All Problems"
-msgstr ""
+msgstr "Alla problem"
 
 #: controllers/layout.php
 msgid "All Types"
-msgstr ""
+msgstr "Alla typer"
 
 #: controllers/layout.php
 msgid "Last Updated:"
-msgstr ""
+msgstr "Uppdaterad senast:"
 
 #: controllers/layout.php
 #, php-format
 msgid "Updated every %s seconds"
-msgstr ""
+msgstr "Uppdateras var %s sekund"
 
 #: controllers/layout.php
 msgid "Problems only"
-msgstr ""
+msgstr "Endast problem"
 
 #: controllers/layout.php
 #, php-format
 msgid "Showing %s of %s"
-msgstr ""
+msgstr "Visar %s av %s"
 
 #: controllers/layout.php
 msgid "No records found."
-msgstr ""
+msgstr "Inga poster hittades."
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Services"
 msgid "Service"
-msgstr "Tjänster"
+msgstr "Tjänst"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Status Detail"
 msgid "Status"
-msgstr "Statusdetalj"
+msgstr "Status"
 
 #: controllers/layout.php
 msgid "Last Check"
-msgstr ""
+msgstr "Senaste kontrollen"
 
 #: controllers/layout.php
 msgid "Duration"
-msgstr ""
+msgstr "Varaktighet"
 
 #: controllers/layout.php
 msgid "Attempt"
-msgstr ""
+msgstr "Försök"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Service / Host Information"
 msgid "Status Information"
-msgstr "Tjänst- och värdinformation"
+msgstr "Statusinformation"
 
 #: controllers/layout.php
 msgid "Graph"
-msgstr ""
+msgstr "Graf"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Comments"
 msgid "Commands"
-msgstr "Kommentarer"
+msgstr "Kommandon"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Comments"
 msgid "Command:"
-msgstr "Kommentarer"
+msgstr "Kommando:"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Hosts"
 msgid "Host:"
-msgstr "Värdar"
+msgstr "Värd:"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Services"
 msgid "Service:"
-msgstr "Tjänster"
+msgstr "Tjänst:"
 
 #: controllers/layout.php
 msgid "Author:"
-msgstr ""
+msgstr "Författare:"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Comments"
 msgid "Comment:"
-msgstr "Kommentarer"
+msgstr "Kommentar:"
 
 #: controllers/layout.php
 msgid "Options:"
-msgstr ""
+msgstr "Alternativ:"
 
 #: controllers/layout.php
 msgid "Sticky"
-msgstr ""
+msgstr "Fast"
 
 #: controllers/layout.php
 msgid "Send Notification"
-msgstr ""
+msgstr "Skicka avisering"
 
 #: controllers/layout.php
 msgid "Persistent Comment"
-msgstr ""
+msgstr "Påvarande kommentar"
 
 #: controllers/layout.php
 msgid "Persistent"
-msgstr ""
+msgstr "Påvarande"
 
 #: controllers/layout.php
 msgid "Start Time:"
-msgstr ""
+msgstr "Starttid:"
 
 #: controllers/layout.php
 msgid "End Time:"
-msgstr ""
+msgstr "Sluttid:"
 
 #: controllers/layout.php
 msgid "Type:"
-msgstr ""
+msgstr "Typ:"
 
 #: controllers/layout.php
 msgid "Fixed"
-msgstr ""
+msgstr "Fast"
 
 #: controllers/layout.php
 msgid "Flexible"
-msgstr ""
+msgstr "Flexibel"
 
 #: controllers/layout.php
 msgid "Flexible Duration:"
-msgstr ""
+msgstr "Flexibel varaktighet:"
 
 #: controllers/layout.php
 msgid "Hours"
-msgstr ""
+msgstr "Timmar"
 
 #: controllers/layout.php
 msgid "Minutes"
-msgstr ""
+msgstr "Minuter"
 
 #: controllers/layout.php
 msgid "Check Time:"
-msgstr ""
+msgstr "Kontrolltid:"
 
 #: controllers/layout.php
 msgid "Force Check"
-msgstr ""
+msgstr "Köra kontroll"
 
 #: controllers/layout.php
 msgid "Acknowledge Problem"
-msgstr ""
+msgstr "Acknowledge problem"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Comments"
 msgid "Add Comment"
-msgstr "Kommentarer"
+msgstr "Lägg till kommentar"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Downtime"
 msgid "Schedule Downtime"
-msgstr "Driftstopp"
+msgstr "Schemalägg driftstopp"
 
 #: controllers/layout.php
 msgid "Schedule Check"
-msgstr ""
+msgstr "Schemalägg kontroll"
 
 #: controllers/layout.php
 msgid "Enable Notifications"
-msgstr ""
+msgstr "Aktivera aviseringar"
 
 #: controllers/layout.php
 msgid "Disable Notifications"
-msgstr ""
+msgstr "Inaktivera aviseringar"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Remote Commands"
 msgid "Host Command:"
-msgstr "Fjärrkommandon"
+msgstr "Värdkommando:"
 
 #: controllers/layout.php
-#, fuzzy
-#| msgid "Service Icons"
 msgid "Service Command:"
-msgstr "Tjänsteikoner"
+msgstr "Tjänstekommando:"
 
 #: controllers/layout.php
 msgid "Submit"
-msgstr ""
+msgstr "Skicka"
 
 #: controllers/layout.php
 msgid "Enter an author."
-msgstr ""
+msgstr "Ange en författare."
 
 #: controllers/layout.php
 msgid "Enter a comment."
-msgstr ""
+msgstr "Skriv en kommentar."
 
 #: controllers/layout.php
 msgid "Enter a valid start and end time."
-msgstr ""
+msgstr "Skriv en giltig start- och sluttid."
 
 #: controllers/layout.php nagioscmd.php
 msgid "The end time must be after the start time."
-msgstr ""
+msgstr "Sluttiden måste vara efter starttid."
 
 #: controllers/layout.php nagioscmd.php
 msgid "A flexible downtime needs a duration."
-msgstr ""
+msgstr "En flexibel avbrottstid kräver en varaktighet."
 
 #: controllers/layout.php
 msgid "Enter a valid check time."
-msgstr ""
+msgstr "Skriv en giltig kontrolltid."
 
 #: controllers/layout.php
 msgid "The command failed."
-msgstr ""
+msgstr "Kommandot misslyckades."
 
 #: controllers/nagios.php
 msgid "You do not have permission to execute this command."
@@ -473,95 +427,87 @@ msgstr "Värdgrupper"
 
 #: controllers/sync.php
 msgid "The host already exists and is mapped"
-msgstr ""
+msgstr "Värdet finns redan och är kopplat."
 
 #: controllers/sync.php
 msgid "The address matches more than one Cacti device"
-msgstr ""
+msgstr "Adressen matchar fler än ett Cacti-värd."
 
 #: controllers/sync.php
 #, php-format
 msgid "The host already existed in Cacti with device ID: %s"
-msgstr ""
+msgstr "Värdet existerade redan i Cacti med enhets-ID: %s"
 
 #: controllers/sync.php
-#, fuzzy
-#| msgid "Invalid module requested."
 msgid "Invalid import parameters"
-msgstr "Ogiltig modul begärdes."
+msgstr "Ogiltiga importparametrar"
 
 #: controllers/sync.php
 msgid "A failure occurred during import."
-msgstr ""
+msgstr "Ett fel uppstod vid importering."
 
 #: controllers/sync.php
 #, php-format
 msgid "Success - new device-id: (%s)"
-msgstr ""
+msgstr "Lyckades - ny enhets-ID: (%s)"
 
 #: includes/backend.php
 msgid "The Nagios Command File Path must be set under console->Settings->NPC"
 msgstr "Sökvägen till Nagios-kommandofilen måste anges under Konsol → Inställningar → NPC"
 
 #: includes/backend.php
-#, fuzzy
-#| msgid "The Nagios Command File Path must be set under console->Settings->NPC"
 msgid "The Livestatus address must be set under console->Settings->NPC"
-msgstr "Sökvägen till Nagios-kommandofilen måste anges under Konsol → Inställningar → NPC"
+msgstr "Livestatus-adressen måste anges under konsol → inställningar → NPC"
 
 #: includes/backend.php
 msgid "The command could not be sent to Livestatus. The Cacti log has the details."
-msgstr ""
+msgstr "Kommandot kunde inte skickas till Livestatus. Detaljer finns i Cacti-loggen."
 
 #: nagioscmd.php
 msgid "The Nagios command file does not exist. The Cacti log names the path."
-msgstr ""
+msgstr "Nagios-kommandofilen finns inte. Sökvägen finns i Cacti-loggen."
 
 #: nagioscmd.php
 msgid "The Nagios command file must be readable and writable by the web server user. The Cacti log names the path."
-msgstr ""
+msgstr "Nagios-kommandofilen måste vara läsbar och skrivbar för webbserverns användare. Sökvägen finns i Cacti-loggen."
 
 #: nagioscmd.php
 #, php-format
 msgid "%s is not a valid command."
-msgstr ""
+msgstr "%s är inte ett giltigt kommando."
 
 #: nagioscmd.php
 #, php-format
 msgid "Missing required parameter: %s"
-msgstr ""
+msgstr "Felaktig parameter: %s"
 
 #: nagioscmd.php
 #, php-format
 msgid "%s is not valid."
-msgstr ""
+msgstr "%s är inte giltigt."
 
 #: nagioscmd.php
 #, php-format
 msgid "%s must be equal to 1 or 0"
-msgstr ""
+msgstr "%s måste vara 1 eller 0"
 
 #: nagioscmd.php
 #, php-format
 msgid "%s must be a whole number from 0 to 2147483647."
-msgstr ""
+msgstr "%s måste vara ett heltal mellan 0 och 2147483647."
 
 #: nagioscmd.php
 #, php-format
 msgid "%s contains characters that are not allowed or is too long."
-msgstr ""
+msgstr "%s innehåller tecken som inte är tillåtna eller är för lång."
 
 #: nagioscmd.php
-#, fuzzy
-#| msgid "Allow commands to be written to the Nagios command file."
 msgid "The command could not be written to the Nagios command file. The Cacti log has the details."
-msgstr "Tillåt att kommandon skrivs till Nagios-kommandofilen."
+msgstr "Kommandot kunde inte skrivas till Nagios-kommandofilen. Detaljer finns i Cacti-loggen."
 
 #: npc.php
-#, fuzzy
-#| msgid "Invalid module requested."
 msgid "Invalid request parameter."
-msgstr "Ogiltig modul begärdes."
+msgstr "Ogiltigt begärt parameter."
 
 #: npc.php
 msgid "Invalid module requested."
@@ -581,12 +527,12 @@ msgstr "Styrenheten hittades inte."
 
 #: npc.php
 msgid "The Livestatus request failed. The Cacti log has the details."
-msgstr ""
+msgstr "Livestatus-förfrågan misslyckades. Detaljer finns i Cacti-loggen."
 
 #: setup.php
 #, php-format
 msgid "ERROR: NPC requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
-msgstr ""
+msgstr "Fel: NPC kräver PHP %s eller senare; denna server kör PHP %s. Uppgradera PHP innan du installerar eller aktiverar insticksmodulen."
 
 #: setup.php
 msgid "ERROR - Log errors only"
@@ -634,35 +580,35 @@ msgstr "Allmänna inställningar"
 
 #: setup.php
 msgid "Data Source"
-msgstr ""
+msgstr "Datakälla"
 
 #: setup.php
 msgid "Where NPC reads the Nagios status from. Livestatus asks a running Nagios 4 or Naemon directly. The NDOUtils tables are the legacy source that NDOUtils fills in the Cacti database."
-msgstr ""
+msgstr "Där NPC läser status från Nagios. Livestatus frågar en körande Nagios 4 eller Naemon direkt. NDOUtils-tabeller är den äldre källan som NDOUtils fyller i Cacti-databasen."
 
 #: setup.php
 msgid "NDOUtils tables (legacy)"
-msgstr ""
+msgstr "NDOUtils-tabeller (legacy)"
 
 #: setup.php
 msgid "Livestatus"
-msgstr ""
+msgstr "Livestatus"
 
 #: setup.php
 msgid "Livestatus Address"
-msgstr ""
+msgstr "Livestatus-adress"
 
 #: setup.php
 msgid "The Livestatus Unix socket, for example /var/cache/naemon/live, or host:port of a Livestatus TCP listener, for example 192.0.2.10:6557 or [2001:db8::10]:6557. Livestatus over TCP has no authentication or encryption and carries the Nagios commands in clear text, so limit the listener to this Cacti server."
-msgstr ""
+msgstr "Livestatus-Unix-socket, till exempel /var/cache/naemon/live, eller host:port av en Livestatus-TCP-listenare, till exempel 192.0.2.10:6557 eller [2001:db8::10]:6557. Livestatus över TCP har inget autentisering eller kryptering och bärs Nagios-kommandon i klartext, så begränsa listennaren till denna Cacti-server."
 
 #: setup.php
 msgid "Livestatus Timeout"
-msgstr ""
+msgstr "Livestatus-tidsgräns"
 
 #: setup.php
 msgid "Seconds to wait for Livestatus to connect and answer, from 1 to 60."
-msgstr ""
+msgstr "Antal sekunder att vänta på Livestatus att ansluta och svara, från 1 till 60."
 
 #: setup.php
 msgid "Remote Commands"
@@ -670,17 +616,15 @@ msgstr "Fjärrkommandon"
 
 #: setup.php
 msgid "Allow commands to be sent to Nagios: through the Nagios command file for the NDOUtils data source, through Livestatus for the Livestatus data source."
-msgstr ""
+msgstr "Tillåt kommandon att skickas till Nagios: genom Nagios-kommandofilen för NDOUtils-datakällan, genom Livestatus för Livestatus-datakällan."
 
 #: setup.php
 msgid "Nagios Command File Path"
 msgstr "Sökväg till Nagios-kommandofilen"
 
 #: setup.php
-#, fuzzy
-#| msgid "The path to the Nagios command file (nagios.cmd)."
 msgid "The path to the Nagios command file (nagios.cmd). Used with the NDOUtils data source only."
-msgstr "Sökvägen till Nagios-kommandofilen (nagios.cmd)."
+msgstr "Sökvägen till Nagios-kommandofilen (nagios.cmd). Används endast med NDOUtils-datakällan."
 
 #: setup.php
 msgid "Nagios URL"
