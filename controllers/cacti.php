@@ -63,7 +63,7 @@ class NpcCactiController extends Controller {
      * @return array   array of ip addresses
 	 */
 	function getHostnames() {
-		return(db_fetch_assoc('SELECT id, hostname
+		return(db_fetch_assoc('SELECT id, hostname, description
 			FROM host')
 		);
 	}

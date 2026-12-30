@@ -173,3 +173,14 @@ it('names the plan for each result of the device search', function ($match, stri
 	'unnamed'       => array('6', 'Mapped to the existing device 6'),
 	'absent'        => array(null, 'A new device is added'),
 ));
+
+it('names the devices whose names got no answer', function () {
+	$import = new NpcImportController();
+
+	expect($import->unansweredNotice(array()))->toBe('');
+	expect($import->unansweredNotice(array(array('a<b>.example', 'x'), array('b.example', 'y'))))
+		->toBe('<p>The names of these Cacti devices could not be looked up. Check that they are not in the list above before you continue: a&lt;b&gt;.example, b.example</p>');
+
+	$many = $import->unansweredNotice(array_map(fn ($i) => array("h$i.example", ''), range(1, 12)));
+	expect($many)->toContain('h10.example, ...')->not->toContain('h11.example');
+});

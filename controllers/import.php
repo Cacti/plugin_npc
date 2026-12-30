@@ -145,7 +145,7 @@ class NpcImportController extends Controller {
 		$i = 0;
 
 		foreach ($hosts as $host) {
-			$plan = $this->plan($sync->checkHostExists($host['address'], $cache_id), $names);
+			$plan = $this->plan($sync->checkHostExists($host['address'], $cache_id, $host['host_name']), $names);
 
 			$html .= "<tr class='tableRow " . ($i++ % 2 ? 'even' : 'odd') . "'>" .
 				'<td>' . html_escape($host['host_name']) . '</td>' .
@@ -153,13 +153,31 @@ class NpcImportController extends Controller {
 				'<td>' . html_escape($plan) . '</td></tr>';
 		}
 
-		$html .= '</tbody></table>' .
+		$html .= '</tbody></table>' . $this->unansweredNotice($sync->unanswered) .
 			"<table class='cactiTable'><tr><td class='saveRow'>" .
 			"<a class='ui-button ui-corner-all ui-widget' href='" . self::PAGE . "'>" . __esc('Cancel', 'npc') . '</a> ' .
 			"<input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Continue', 'npc') . "'>" .
 			'</td></tr></table></form></div>';
 
 		return $this->page($html);
+	}
+
+	/**
+	 * unansweredNotice
+	 *
+	 * Names the devices the import could not compare by address, ten at most.
+	 *
+	 * @param  array $devices  NpcSyncController::$unanswered
+	 * @return string  a paragraph, empty without such devices
+	 */
+	function unansweredNotice($devices) {
+		if (!cacti_sizeof($devices)) {
+			return '';
+		}
+
+		$names = implode(', ', array_column(array_slice($devices, 0, 10), 0)) . (cacti_sizeof($devices) > 10 ? ', ...' : '');
+
+		return '<p>' . html_escape(__('The names of these Cacti devices could not be looked up. Check that they are not in the list above before you continue: %s', $names, 'npc')) . '</p>';
 	}
 
 	/**

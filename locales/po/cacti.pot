@@ -100,6 +100,11 @@ msgid "Cancel"
 msgstr ""
 
 #: controllers/import.php
+#, php-format
+msgid "The names of these Cacti devices could not be looked up. Check that they are not in the list above before you continue: %s"
+msgstr ""
+
+#: controllers/import.php
 msgid "Left out: a name lookup failed, so the address cannot be compared with the Cacti devices"
 msgstr ""
 

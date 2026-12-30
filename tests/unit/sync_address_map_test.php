@@ -53,7 +53,7 @@ function npc_address_controller(array $dns = array(), array $legacy = array()) {
  * Run checkHostExists() against a temporary base_path and return the result
  * together with that path, so each test can inspect the JSON cache directory.
  */
-function npc_address_cache_run($controller, $ip, $cache_id, $prepare = null) {
+function npc_address_cache_run($controller, $ip, $cache_id, $prepare = null, $host_name = '') {
 	$base = sys_get_temp_dir() . '/npc-address-' . uniqid();
 	mkdir($base . '/cache', 0777, true);
 
@@ -65,7 +65,7 @@ function npc_address_cache_run($controller, $ip, $cache_id, $prepare = null) {
 	$GLOBALS['config']['base_path'] = $base;
 
 	try {
-		$found = $controller->checkHostExists($ip, $cache_id);
+		$found = $controller->checkHostExists($ip, $cache_id, $host_name);
 	} finally {
 		$GLOBALS['config']['base_path'] = $restore;
 	}
@@ -362,12 +362,118 @@ it('leaves out a Nagios host whose own name can not be looked up', function () {
 	expect($found)->toBe(NpcSyncController::LOOKUP_FAILED);
 });
 
-it('reports an absent host when only some device names can not be looked up', function () {
-	npc_address_devices();
+/** Devices of which web1.example gets no answer from the name server. */
+function npc_address_partial_controller() {
+	$GLOBALS['__test_db_results']['db_fetch_assoc']['FROM host'] = array(
+		array('id' => '1', 'hostname' => 'web1.example', 'description' => 'Shop-Server'),
+		array('id' => '2', 'hostname' => 'db1.example', 'description' => 'Database'),
+	);
 
-	[$found] = npc_address_cache_run(npc_address_outage_controller(array('old.example' => '192.0.2.60')), '192.0.2.99', 'k1');
+	$controller = npc_address_controller();
+
+	$controller->dnsLookup = fn ($name) => $name === 'web1.example' ? false : ($name === 'db1.example' ? npc_address_records(array('192.0.2.30')) : array());
+
+	return $controller;
+}
+
+it('takes an outage for an outage when only the hosts file answers', function (string $local) {
+	$GLOBALS['__test_db_results']['db_fetch_assoc']['FROM host'] = array(
+		array('id' => '1', 'hostname' => $local, 'description' => 'This server'),
+		array('id' => '2', 'hostname' => 'web1.example', 'description' => 'Web'),
+	);
+
+	[$found] = npc_address_cache_run(npc_address_outage_controller(array($local => '127.0.0.1')), '192.0.2.10', 'k1');
+
+	expect($found)->toBe(NpcSyncController::LOOKUP_FAILED);
+})->with(array('localhost', 'cacti.example'));
+
+it('does not take an answer for localhost for a working name server', function (string $local) {
+	$GLOBALS['__test_db_results']['db_fetch_assoc']['FROM host'] = array(
+		array('id' => '1', 'hostname' => $local, 'description' => 'This server'),
+		array('id' => '2', 'hostname' => 'web1.example', 'description' => 'Web'),
+	);
+
+	/* A resolver on the server itself answers this name without a name server. */
+	$controller            = npc_address_controller();
+	$controller->dnsLookup = fn ($name) => stripos($name, 'localhost') !== false ? npc_address_records(array('127.0.0.1')) : false;
+
+	[$found] = npc_address_cache_run($controller, '192.0.2.10', 'k1');
+
+	expect($found)->toBe(NpcSyncController::LOOKUP_FAILED);
+})->with(array('localhost', 'LocalHost.', 'localhost.localdomain', 'cacti.localhost'));
+
+it('reports an absent host when the devices without an answer have other names', function (string $address, string $host_name) {
+	$controller = npc_address_partial_controller();
+
+	[$found] = npc_address_cache_run($controller, $address, 'k1', null, $host_name);
 
 	expect($found)->toBeNull();
+	expect($controller->unanswered)->toBe(array(array('web1.example', 'shop-server')));
+})->with(array(
+	'an address'              => array('192.0.2.99', 'mail1'),
+	'a longer name'           => array('192.0.2.99', 'web10'),
+	'a name that is answered' => array('mail1.example', 'mail1'),
+	'no host name'            => array('192.0.2.99', ''),
+));
+
+it('leaves out a host named like a device that got no answer', function (string $address, string $host_name) {
+	[$found] = npc_address_cache_run(npc_address_partial_controller(), $address, 'k1', null, $host_name);
+
+	expect($found)->toBe(NpcSyncController::LOOKUP_FAILED);
+})->with(array(
+	'short host name'         => array('192.0.2.10', 'web1'),
+	'full host name'          => array('192.0.2.10', 'WEB1.example.'),
+	'short address'           => array('web1', 'other'),
+	'the device description'  => array('192.0.2.10', 'shop-server.example'),
+));
+
+it('still finds a device that was answered during a partial outage', function () {
+	[$found] = npc_address_cache_run(npc_address_partial_controller(), '192.0.2.30', 'k1', null, 'web1');
+
+	expect($found)->toBe('2');
+});
+
+it('stops asking after a fixed time and leaves out the hosts without a match', function (float $seconds, int $asked, $expected) {
+	$devices = array(array('id' => '99', 'hostname' => '192.0.2.77', 'description' => 'By address'));
+	foreach (range(1, 6) as $id) {
+		$devices[] = array('id' => (string) $id, 'hostname' => "h$id.example", 'description' => "h$id");
+	}
+	$GLOBALS['__test_db_results']['db_fetch_assoc']['FROM host'] = $devices;
+
+	$now                   = 1000.0;
+	$controller            = npc_address_controller();
+	$controller->clock     = function () use (&$now) { return $now; };
+	$controller->dnsLookup = function ($name) use (&$now, $seconds) {
+		$GLOBALS['npc_address_lookups']['dns']++;
+		$now += $seconds;
+
+		return $name === 'h1.example' ? npc_address_records(array('192.0.2.1')) : ($seconds >= 1 ? false : array());
+	};
+
+	[$found] = npc_address_cache_run($controller, '192.0.2.99', 'k1');
+
+	expect($found)->toBe($expected);
+	expect($GLOBALS['npc_address_lookups']['dns'])->toBe($asked);
+
+	[$known] = npc_address_cache_run($controller, '192.0.2.77', 'k2');
+
+	expect($known)->toBe('99');
+})->with(array(
+	'slow answers' => array(20.0, 2, 0),
+	'just enough'  => array(5.0, 6, null),
+	'fast answers' => array(0.9, 6, null),
+));
+
+it('keeps the names without an answer in the address cache', function () {
+	[, $base] = npc_address_cache_run(npc_address_partial_controller(), '192.0.2.99', 'k1');
+	$cache    = file_get_contents(npc_test_cache_file($base));
+
+	$GLOBALS['__test_db_results'] = array();
+	$controller                   = npc_address_controller();
+	[$found]                      = npc_address_cache_run($controller, '192.0.2.10', 'k1', fn ($file) => file_put_contents($file, $cache), 'web1');
+
+	expect($found)->toBe(NpcSyncController::LOOKUP_FAILED);
+	expect($controller->unanswered)->toBe(array(array('web1.example', 'shop-server')));
 });
 
 it('keeps the failed lookup in the address cache', function () {

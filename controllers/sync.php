@@ -34,6 +34,9 @@ class NpcSyncController extends Controller {
     /** checkHostExists(): names could not be looked up, so a match can be missing. No device has this id. */
     const LOOKUP_FAILED = 0;
 
+    /** Seconds that slow name lookups may take in total; no more names are looked up after that. */
+    const LOOKUP_SECONDS = 30;
+
     /**
      * import
      *
@@ -90,7 +93,7 @@ class NpcSyncController extends Controller {
         }
 
         // If the host already exists, map it and return.
-        $cactiId = $this->checkHostExists($address, $cache_id);
+        $cactiId = $this->checkHostExists($address, $cache_id, $description);
 
         if ($cactiId === false) {
             $result['message'] = __('The address matches more than one Cacti device', 'npc');
@@ -262,6 +265,35 @@ class NpcSyncController extends Controller {
     var $lookupFailed = false;
 
     /**
+     * Whether a name server answered the last resolveAddresses() call. An
+     * address from the hosts file is not such an answer.
+     *
+     * @var bool
+     */
+    var $dnsAnswered = false;
+
+    /**
+     * The clock, as a callable so a test can replace it.
+     *
+     * @var callable
+     */
+    var $clock = 'microtime';
+
+    /** @var float Seconds spent in lookups of one second or more. */
+    var $lookupTime = 0.0;
+
+    /** @var bool Whether a name was not looked up because the time was over. */
+    var $lookupSkipped = false;
+
+    /**
+     * The devices whose names got no answer, each as its host name and
+     * description. checkHostExists() sets it.
+     *
+     * @var array
+     */
+    var $unanswered = array();
+
+    /**
      * checkHostExists
      *
      * This method checks to see if a host exists in
@@ -276,13 +308,18 @@ class NpcSyncController extends Controller {
      *
      * Host names are also compared as text, which finds a device while names
      * cannot be looked up. A host without a match is then not reported as
-     * absent: when no name of a Cacti device could be looked up, or not the
-     * name of the host itself, the result is LOOKUP_FAILED. A few device
-     * names without an answer do not stop the import.
+     * absent, but as LOOKUP_FAILED, in these cases: its own name got no answer,
+     * the name server answered for no device, the time for lookups was over,
+     * or the first label of its address or Nagios host name is that of a device
+     * without an answer. Other hosts can still be imported while a few device
+     * names get no answer.
      *
+     * @param  string $ip         The address of the Nagios host, or its name
+     * @param  string $cache_id   The key of the address cache
+     * @param  string $host_name  The Nagios host name
      * @return int|string|false|null Device ID, false for ambiguity, null if absent, or LOOKUP_FAILED.
      */
-    function checkHostExists($ip, $cache_id) {
+    function checkHostExists($ip, $cache_id, $host_name = '') {
         global $config;
 
         $cacheFile = $config['base_path'] . '/cache/npc_address_cache.php';
@@ -297,6 +334,8 @@ class NpcSyncController extends Controller {
                 $hosts  = $cache['hosts'];
                 $names  = $cache['names'] ?? array();
                 $failed = $cache['lookup_failed'] ?? false;
+
+                $this->unanswered = $cache['unanswered'] ?? array();
             }
         }
 
@@ -307,9 +346,10 @@ class NpcSyncController extends Controller {
             $results = $cacti->getHostnames();
             $found   = false;
 
+            $this->unanswered = array();
+
             for ($i = 0; $i < count($results); $i++) {
                 $addresses = $this->resolveAddresses($results[$i]['hostname']);
-                $failed    = $failed || $this->lookupFailed;
 
                 foreach ($addresses as $address) {
                     $this->addDevice($hosts, $address, $results[$i]['id']);
@@ -318,12 +358,17 @@ class NpcSyncController extends Controller {
                 $name = $this->normalizeName($results[$i]['hostname']);
 
                 if ($name !== '') {
-                    $found = $found || count($addresses);
+                    /* A resolver answers localhost without a name server. */
+                    $found = $found || ($this->dnsAnswered && !preg_match('/(^|\.)localhost(\.localdomain)?$/D', $name));
                     $this->addDevice($names, $name, $results[$i]['id']);
+
+                    if ($this->lookupFailed) {
+                        $this->unanswered[] = array($name, $this->normalizeName($results[$i]['description'] ?? ''));
+                    }
                 }
             }
 
-            $failed = $failed && !$found;
+            $failed = $this->lookupSkipped || (count($this->unanswered) && !$found);
 
             $this->writeAddressCache($cacheFile, $cache_id, $hosts, $names, $failed);
         }
@@ -345,7 +390,29 @@ class NpcSyncController extends Controller {
             $match = $id;
         }
 
-        return $match === null && $failed ? self::LOOKUP_FAILED : $match;
+        if ($match === null && ($failed || $this->isUnanswered(array($name, $this->normalizeName($host_name))))) {
+            return self::LOOKUP_FAILED;
+        }
+
+        return $match;
+    }
+
+    /**
+     * Whether a name has the first label of a device without an answer.
+     *
+     * @param  array $names  names from normalizeName()
+     * @return bool
+     */
+    private function isUnanswered($names) {
+        $label = fn ($name) => explode('.', $name)[0];
+
+        foreach ($this->unanswered as $device) {
+            if (array_intersect(array_filter(array_map($label, $device), 'strlen'), array_map($label, $names))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -424,6 +491,7 @@ class NpcSyncController extends Controller {
      */
     function resolveAddresses($name) {
         $this->lookupFailed = false;
+        $this->dnsAnswered  = false;
 
         $name = trim((string) $name);
 
@@ -437,7 +505,15 @@ class NpcSyncController extends Controller {
             return(array());
         }
 
+        if ($this->lookupTime >= self::LOOKUP_SECONDS) {
+            $this->lookupFailed  = true;
+            $this->lookupSkipped = true;
+
+            return(array());
+        }
+
         $found = array();
+        $start = call_user_func($this->clock, true);
 
         foreach ($this->dnsRecords($name) as $record) {
             $address = $this->normalizeAddress(isset($record['ipv6']) ? $record['ipv6'] : (isset($record['ip']) ? $record['ip'] : ''));
@@ -457,6 +533,13 @@ class NpcSyncController extends Controller {
 
         $this->lookupFailed = $this->lookupFailed && !count($found);
 
+        /* Fast answers do not count, so an installation with many devices is not cut short. */
+        $seconds = call_user_func($this->clock, true) - $start;
+
+        if ($seconds >= 1) {
+            $this->lookupTime += $seconds;
+        }
+
         return($found);
     }
 
@@ -473,6 +556,7 @@ class NpcSyncController extends Controller {
         $records = @call_user_func($this->dnsLookup, $name, DNS_A | DNS_AAAA);
 
         $this->lookupFailed = !is_array($records);
+        $this->dnsAnswered  = is_array($records);
 
         return(is_array($records) ? $records : array());
     }
@@ -517,7 +601,7 @@ class NpcSyncController extends Controller {
 
         $tmp = tempnam(dirname($cacheFile), 'npc');
 
-        $bytes = file_put_contents($tmp, self::ADDRESS_CACHE_GUARD . json_encode(array('version' => 2, 'key' => (string) $cache_id, 'hosts' => $hosts, 'names' => $names, 'lookup_failed' => $failed)));
+        $bytes = file_put_contents($tmp, self::ADDRESS_CACHE_GUARD . json_encode(array('version' => 2, 'key' => (string) $cache_id, 'hosts' => $hosts, 'names' => $names, 'lookup_failed' => $failed, 'unanswered' => $this->unanswered)));
 
         if ($bytes === false || is_dir($cacheFile) || !rename($tmp, $cacheFile)) {
             $this->logger('warn', get_class($this), __FUNCTION__, 'Unable to write the address cache ' . $cacheFile);
