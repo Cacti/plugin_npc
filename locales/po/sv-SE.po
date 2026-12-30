@@ -4,7 +4,7 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-10 19:44-0500\nPO-Revision-Date: 2026-12-26 12:11+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/npc/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-10 19:44-0500\nPO-Revision-Date: 2026-12-30 16:23+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/npc/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: controllers/cacti.php
 msgid "You do not have permission to create data input methods."
@@ -427,11 +427,11 @@ msgstr "Värdgrupper"
 
 #: controllers/sync.php
 msgid "The host already exists and is mapped"
-msgstr "Värdet finns redan och är kopplat."
+msgstr "Värden finns redan och är kopplad."
 
 #: controllers/sync.php
 msgid "The address matches more than one Cacti device"
-msgstr "Adressen matchar fler än ett Cacti-värd."
+msgstr "Adressen matchar mer än en Cacti-enhet."
 
 #: controllers/sync.php
 #, php-format
