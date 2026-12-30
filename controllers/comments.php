@@ -149,6 +149,20 @@ class NpcCommentsController extends Controller {
     }
 
     /**
+     * Every comment of hosts or services, not only one page of them.
+     *
+     * @param int $objecttype 1 for hosts, 2 for services
+     *
+     * @return array The comments
+     */
+    private function allComments($objecttype) {
+        $this->limit       = PHP_INT_MAX;
+        $this->currentPage = 1;
+
+        return npc_backend()->comments($this, $objecttype);
+    }
+
+    /**
      * deleteAllHostComments
      *
      * Delete all host comments.
@@ -162,7 +176,7 @@ class NpcCommentsController extends Controller {
         $seen = array();
         $nagios = new NpcNagiosController();
 
-        $results = $this->flattenArray(npc_backend()->comments($this, 1));
+        $results = $this->flattenArray($this->allComments(1));
 
         for ($i = 0; $i < count($results); $i++) {
             $host = $results[$i]['host_name'];
@@ -198,7 +212,7 @@ class NpcCommentsController extends Controller {
         $seen = array();
         $nagios = new NpcNagiosController();
 
-        $results = $this->flattenArray(npc_backend()->comments($this, 2));
+        $results = $this->flattenArray($this->allComments(2));
 
         for ($i = 0; $i < count($results); $i++) {
             $host = $results[$i]['host_name'];
