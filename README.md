@@ -105,9 +105,13 @@ is shown to users who hold the Devices realm as well as the NPC realm.
    A host whose own name gets no answer is left out as well. Deselect it when
    the time was over before the hosts after it.
 
+   Cacti must be able to write to its cache directory. Otherwise an import
+   cannot go on from the last one, and the page and the Cacti log say so.
+
 3. Click Continue to import. New devices take the host name as description,
    the Nagios address as hostname and the SNMP and availability defaults of
-   Cacti. The result of each host is shown as a message.
+   Cacti. The result of each host is shown as a message. A host that the page
+   listed as left out is not imported; start the import again for it.
 
 ## Usage
 

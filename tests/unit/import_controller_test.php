@@ -104,6 +104,7 @@ it('accepts no device template', function () {
 
 it('imports the confirmed hosts with the names and addresses Nagios has', function () {
 	$_REQUEST = array('selected_items' => '11,13,14,15', 'template_id' => '3', 'cache_id' => '0123456789abcdef', 'description' => 'other', 'ip' => '203.0.113.1');
+	npc_import_test_planned(array(11, 13, 14, 15));
 
 	$import = new NpcImportController();
 
@@ -127,7 +128,8 @@ it('imports the confirmed hosts with the names and addresses Nagios has', functi
 });
 
 it('reports a clean import as information', function () {
-	$_REQUEST = array('selected_items' => '11', 'template_id' => '3', 'cache_id' => 'not a key');
+	$_REQUEST = array('selected_items' => '11', 'template_id' => '3', 'cache_id' => '0123456789abcdef');
+	npc_import_test_planned(array(11));
 
 	(new NpcImportController())->save();
 
@@ -141,6 +143,7 @@ it('escapes the Nagios host name in the import message', function () {
 		array('host_object_id' => 14, 'host_name' => 'twin<i>', 'address' => '192.0.2.99', 'alias' => ''),
 	);
 	$_REQUEST = array('selected_items' => '11,14', 'template_id' => '3', 'cache_id' => '0123456789abcdef');
+	npc_import_test_planned(array(11, 14));
 
 	(new NpcImportController())->save();
 
@@ -220,4 +223,73 @@ it('shows on the page which names got no answer and how many are left', function
 
 it('shows no notice when every name was looked up', function () {
 	expect((new NpcImportController())->leftNotice(array()))->toBe('');
+});
+
+/** The import page with a device search that has these results by address, null for any other. */
+function npc_import_page_with_results(array $results, bool $unwritable = false) {
+	return new class ($results, $unwritable) extends NpcImportController {
+		public function __construct(public $results, public $unwritable) {
+		}
+
+		protected function deviceSearch() {
+			$search = new class extends NpcSyncController {
+				var $results;
+
+				function checkHostExists($ip, $cache_id, $host_name = '') {
+					return $this->results[$ip] ?? null;
+				}
+			};
+
+			$search->results         = $this->results;
+			$search->cacheUnwritable = $this->unwritable;
+
+			return $search;
+		}
+	};
+}
+
+it('does not add a host that the confirmation page left out', function ($result) {
+	$_REQUEST = array('chk_11' => 'on', 'chk_12' => 'on', 'template_id' => '3');
+	$html     = npc_import_page_with_results(array('192.0.2.21' => $result))->confirm();
+
+	preg_match("/name='cache_id' value='([0-9a-f]{16})'/", $html, $key);
+	expect($html)->toContain('<td>db1</td><td>192.0.2.21</td><td>Left out: ');
+
+	/* By now the search finds that no device exists. */
+	$_REQUEST = array('selected_items' => '11,12', 'template_id' => '3', 'cache_id' => $key[1]);
+	npc_import_page_with_results(array())->save();
+
+	expect(array_column($GLOBALS['__test_device_saves'], 'description'))->toBe(array('web1'));
+	expect($GLOBALS['__test_messages'][0]['message'])->toBe('db1: Left out, because the confirmation page did not plan to import this host. Start the import again; web1: added as Cacti device 40');
+	expect($GLOBALS['__test_messages'][0]['level'])->toBe(MESSAGE_LEVEL_ERROR);
+})->with(array('ambiguous' => array(false), 'lookup failed' => array(0), 'no answer' => array(-1), 'not looked up' => array(-2)));
+
+it('adds nothing for a key without a confirmation page', function ($key) {
+	npc_import_test_planned(array(11), 'fedcba9876543210');
+	$_REQUEST = array('selected_items' => '11', 'template_id' => '3', 'cache_id' => $key);
+
+	npc_import_page_with_results(array())->save();
+
+	expect($GLOBALS['__test_device_saves'])->toBe(array());
+	expect($GLOBALS['__test_messages'][0]['message'])->toStartWith('db1: Left out, ');
+})->with(array('another key' => array('0123456789abcdef'), 'a list' => array(array('fedcba9876543210')), 'no key' => array('')));
+
+it('keeps the plans of the last five confirmation pages', function () {
+	$_REQUEST = array('chk_11' => 'on', 'chk_12' => 'on', 'template_id' => '3');
+
+	foreach (range(1, 6) as $i) {
+		preg_match("/name='cache_id' value='([0-9a-f]{16})'/", npc_import_page_with_results(array('192.0.2.21' => 5))->confirm(), $key);
+		$keys[] = $key[1];
+	}
+
+	expect(array_map('strval', array_keys($_SESSION['npc_import'])))->toBe(array_slice($keys, 1));
+	expect($_SESSION['npc_import'][$keys[5]])->toBe(array(11, 12));
+});
+
+it('tells on the page that the address cache can not be written', function () {
+	$_REQUEST = array('chk_11' => 'on', 'template_id' => '3');
+	$notice   = '<p>The address cache cannot be written, so the next import cannot go on from this one. While a device name gets no answer, no new host is added. Check the permissions of the Cacti cache directory; the Cacti log names it.</p>';
+
+	expect(substr_count(npc_import_page_with_results(array(), true)->confirm(), $notice))->toBe(1);
+	expect(npc_import_page_with_results(array())->confirm())->not->toContain('address cache');
 });

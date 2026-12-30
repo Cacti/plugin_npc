@@ -71,5 +71,13 @@ if (!function_exists('npc_import_test_boot')) {
 		unset($GLOBALS['__test_page_markers']);
 		$_REQUEST = array();
 		$GLOBALS['__test_config'] = array();
+		unset($_SESSION['npc_import']);
+	}
+
+	/**
+	 * Let a save start as after a confirmation page that planned these hosts.
+	 */
+	function npc_import_test_planned($ids, $page = '0123456789abcdef') {
+		$_SESSION['npc_import'] = array($page => $ids);
 	}
 }

@@ -753,3 +753,47 @@ it('keeps the failed lookup in the address cache', function () {
 
 	expect($found)->toBe(NpcSyncController::LOOKUP_FAILED);
 });
+
+it('leaves out new hosts in two imports when only localhost gets an answer', function (string $local) {
+	$names = array($local => array(0.0, array('127.0.0.1')), 'web1.example' => array(5.0, null));
+	$base  = npc_address_site(array_keys($names));
+
+	foreach (range(1, 2) as $i) {
+		[$found, , $controller] = npc_address_import($base, $names, array(array('192.0.2.10', 'shop')));
+
+		expect($found)->toBe(array(NpcSyncController::LOOKUP_FAILED));
+		expect($controller->namesLeft)->toBe(array('web1.example'));
+	}
+})->with(array('localhost', 'localhost.localdomain', 'cacti.localhost'));
+
+it('leaves out new hosts in two imports when no device name got an answer yet', function () {
+	$names = array('web1.example' => array(5.0, null), 'web2.example' => array(5.0, null));
+	$base  = npc_address_site(array_keys($names));
+
+	foreach (range(1, 2) as $i) {
+		[$found, , $controller] = npc_address_import($base, $names, array(array('192.0.2.10', 'shop')));
+
+		expect($found)->toBe(array(NpcSyncController::LOOKUP_FAILED));
+		expect($controller->unanswered)->toBe(array());
+	}
+});
+
+it('says once that the address cache can not be written', function (string $kind) {
+	$base = npc_address_site(array('web1.example'));
+
+	if ($kind === 'no directory') {
+		rmdir($base . '/cache');
+	} else {
+		mkdir(npc_test_cache_file($base));
+	}
+
+	$GLOBALS['__test_cacti_log'] = array();
+
+	[$found, $asked, $controller] = npc_address_import($base, array('web1.example' => array(5.0, null)), array(array('192.0.2.10', 'shop'), array('192.0.2.11', 'mail')));
+
+	expect($found)->toBe(array(0, 0));
+	expect($asked)->toBe(array('web1.example'));
+	expect($controller->cacheUnwritable)->toBeTrue();
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+	expect($GLOBALS['__test_cacti_log'][0])->toContain($base . '/cache')->toContain('No new host is imported while a device name gets no answer');
+})->with(array('no directory', 'a directory in place of the file'));

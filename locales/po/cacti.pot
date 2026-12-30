@@ -110,6 +110,10 @@ msgid "Cacti device names without a result: %d (%s). The time for lookups was ov
 msgstr ""
 
 #: controllers/import.php
+msgid "The address cache cannot be written, so the next import cannot go on from this one. While a device name gets no answer, no new host is added. Check the permissions of the Cacti cache directory; the Cacti log names it."
+msgstr ""
+
+#: controllers/import.php
 msgid "Left out: a name lookup failed, so the address cannot be compared with the Cacti devices"
 msgstr ""
 
@@ -129,6 +133,10 @@ msgstr ""
 
 #: controllers/import.php
 msgid "A new device is added"
+msgstr ""
+
+#: controllers/import.php
+msgid "Left out, because the confirmation page did not plan to import this host. Start the import again"
 msgstr ""
 
 #: controllers/import.php

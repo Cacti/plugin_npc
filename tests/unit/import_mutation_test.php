@@ -111,6 +111,7 @@ it('reads a list of ids only when each is 1 to 10 digits', function (string $lis
 		array('host_object_id' => 2147483647, 'host_name' => 'max', 'address' => '192.0.2.2', 'alias' => ''),
 	);
 	$_REQUEST = array('selected_items' => $list, 'template_id' => '3', 'cache_id' => '0123456789abcdef');
+	npc_import_test_planned(array(11, 2147483647));
 
 	(new NpcImportController())->save();
 
@@ -208,6 +209,7 @@ it('says in the message which hosts were added, mapped or left out, in order', f
 		array('host_object_id' => 14, 'host_name' => 'twin', 'address' => '192.0.2.99', 'alias' => ''),
 	);
 	$_REQUEST = array('selected_items' => '13,14', 'template_id' => '0', 'cache_id' => '0123456789abcdef');
+	npc_import_test_planned(array(13, 14));
 
 	(new NpcImportController())->save();
 
@@ -264,7 +266,7 @@ it('asks the backend for at most 1000 hosts of any state', function () {
 	expect($limits)->toBe(array('0, 1000'));
 });
 
-it('keeps a valid import key for the whole import and replaces a bad one by a new 16 digit key', function (string $key, bool $kept) {
+it('uses the import key of the confirmation page and no other one', function (string $key, bool $kept) {
 	$base = sys_get_temp_dir() . '/npc-import-' . uniqid();
 	mkdir($base . '/cache', 0777, true);
 
@@ -272,6 +274,7 @@ it('keeps a valid import key for the whole import and replaces a bad one by a ne
 	$restore                                                      = $GLOBALS['config']['base_path'];
 	$GLOBALS['config']['base_path']                               = $base;
 	$_REQUEST                                                     = array('selected_items' => '11', 'template_id' => '3', 'cache_id' => $key);
+	npc_import_test_planned(array(11));
 
 	try {
 		(new NpcImportController())->save();
@@ -279,13 +282,11 @@ it('keeps a valid import key for the whole import and replaces a bad one by a ne
 		$GLOBALS['config']['base_path'] = $restore;
 	}
 
-	$used = npc_test_cache_read(npc_test_cache_file($base))['key'];
-
 	if ($kept) {
-		expect($used)->toBe($key);
+		expect(npc_test_cache_read(npc_test_cache_file($base))['key'])->toBe($key);
 	} else {
-		expect($used)->not->toBe($key);
-		expect($used)->toMatch('/^[0-9a-f]{16}$/D');
+		expect(file_exists(npc_test_cache_file($base)))->toBeFalse();
+		expect($GLOBALS['__test_device_saves'])->toBe(array());
 	}
 })->with(array(
 	'valid'         => array('0123456789abcdef', true),

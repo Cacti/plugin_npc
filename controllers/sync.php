@@ -313,6 +313,12 @@ class NpcSyncController extends Controller {
     /** @var float Seconds spent in lookups. */
     var $lookupTime = 0.0;
 
+    /** @var bool Whether the address cache cannot be written. checkHostExists() sets it. */
+    var $cacheUnwritable = false;
+
+    /** @var array The address map this object used last. */
+    private $map = array();
+
     /** @var array Device names without a result, see buildAddressMap(). checkHostExists() sets it. */
     var $namesLeft = array();
 
@@ -354,14 +360,20 @@ class NpcSyncController extends Controller {
         global $config;
 
         $cacheFile = $config['base_path'] . '/cache/npc_address_cache.php';
-        $map       = is_file($cacheFile) && is_readable($cacheFile) ? $this->readAddressCache($cacheFile) : null;
-        $map       = is_array($map) && ($map['version'] ?? 0) === 2 ? $map : array();
+        $map       = $this->map;
+
+        if (($map['key'] ?? null) !== (string) $cache_id) {
+            $map = is_file($cacheFile) && is_readable($cacheFile) ? $this->readAddressCache($cacheFile) : null;
+            $map = is_array($map) && ($map['version'] ?? 0) === 2 ? $map : array();
+        }
 
         if (!isset($map['key']) || $map['key'] !== (string) $cache_id || !isset($map['hosts']) || !is_array($map['hosts'])) {
             $map = $this->buildAddressMap($cache_id, $map);
 
             $this->writeAddressCache($cacheFile, $map);
         }
+
+        $this->map = $map;
 
         $hosts  = $map['hosts'];
         $names  = $map['names'] ?? array();
@@ -708,14 +720,14 @@ class NpcSyncController extends Controller {
      * that serves the cache directory returns an empty page instead of the
      * device addresses; the file is read as text and never included. It is
      * written under a temporary name and renamed so a concurrent import never
-     * reads a partial file. A cache that cannot be written only costs a rebuild
-     * on the next call. The JSON file of earlier versions is removed.
+     * reads a partial file. Without the cache the next import cannot go on from
+     * this one, so $cacheUnwritable is set then. The JSON file of earlier versions is removed.
      *
      * @return void
      */
     private function writeAddressCache($cacheFile, $map) {
         if (!is_dir(dirname($cacheFile)) || !is_writable(dirname($cacheFile))) {
-            $this->logger('warn', get_class($this), __FUNCTION__, 'Unable to create the address cache in ' . dirname($cacheFile));
+            $this->warnUnwritable($cacheFile);
             return;
         }
 
@@ -730,9 +742,16 @@ class NpcSyncController extends Controller {
         $bytes = file_put_contents($tmp, self::ADDRESS_CACHE_GUARD . json_encode($map));
 
         if ($bytes === false || is_dir($cacheFile) || !rename($tmp, $cacheFile)) {
-            $this->logger('warn', get_class($this), __FUNCTION__, 'Unable to write the address cache ' . $cacheFile);
+            $this->warnUnwritable($cacheFile);
             unlink($tmp);
         }
+    }
+
+    /** Logs, at every NPC log level, that the address cache cannot be written. */
+    private function warnUnwritable($cacheFile) {
+        $this->cacheUnwritable = true;
+
+        cacti_log('WARNING: Unable to write the address cache ' . $cacheFile . '. No new host is imported while a device name gets no answer', false, 'NPC');
     }
 
     /**
