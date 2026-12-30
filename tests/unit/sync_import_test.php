@@ -115,7 +115,7 @@ it('builds the address cache from Cacti devices behind a line that ends a PHP re
 	$file               = npc_test_cache_file($base);
 
 	expect($found)->toBe(4);
-	expect(npc_test_cache_read($file))->toBe(array('version' => 2, 'key' => 'k1', 'hosts' => array('127.0.0.1' => 4)));
+	expect(npc_test_cache_read($file))->toBe(array('version' => 2, 'key' => 'k1', 'hosts' => array('127.0.0.1' => 4), 'names' => array(), 'lookup_failed' => false));
 	expect(substr(sprintf('%o', fileperms($file)), -4))->toBe('0600');
 	expect(glob($base . '/cache/*'))->toBe(array($file));
 	expect(shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file)))->toBeNull();
@@ -332,5 +332,14 @@ it('does not create or map a device when the address match is ambiguous', functi
 	};
 	$result = $controller->import(npc_sync_params());
 	expect($result)->toContain('|0|0|The address matches more than one Cacti device');
+	expect($GLOBALS['__test_db_calls'])->toBe([]);
+});
+
+it('does not create or map a device when a name lookup failed', function () {
+	$controller = new class extends NpcSyncController {
+		function checkHostExists($ip, $cache_id) { return self::LOOKUP_FAILED; }
+	};
+	$result = $controller->import(npc_sync_params());
+	expect($result)->toContain('|0|0|A name lookup failed, so the address cannot be compared with the Cacti devices');
 	expect($GLOBALS['__test_db_calls'])->toBe([]);
 });

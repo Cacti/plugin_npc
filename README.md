@@ -92,7 +92,9 @@ is shown to users who hold the Devices realm as well as the NPC realm.
    the host is mapped to the existing device with the same address, or the
    host is left out because its address matches more than one device. IPv4 and
    IPv6 addresses are compared in their canonical form, and the addresses of
-   Cacti devices that are host names are looked up.
+   Cacti devices that are host names are looked up. Host names are also
+   compared as text. While names cannot be looked up, a host without a match
+   is left out, because its device can already exist; repeat the import later.
 
 3. Click Continue to import. New devices take the host name as description,
    the Nagios address as hostname and the SNMP and availability defaults of

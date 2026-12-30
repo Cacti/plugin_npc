@@ -37,7 +37,8 @@ function npc_address_controller(array $dns = array(), array $legacy = array()) {
 	$controller->dnsLookup = function ($name) use ($dns) {
 		$GLOBALS['npc_address_lookups']['dns']++;
 
-		return $dns[$name] ?? false;
+		/* dns_get_record() gives an empty list for a name that does not exist. */
+		return $dns[$name] ?? array();
 	};
 	$controller->nameLookup = function ($name) use ($legacy) {
 		$GLOBALS['npc_address_lookups']['name']++;
@@ -309,4 +310,75 @@ it('rebuilds a pre-scope cache even when its import key matches', function () {
 		npc_test_cache_write($file, json_encode(['key' => 'same', 'hosts' => ['fe80::1' => '2']]));
 	});
 	expect($found)->toBe('1');
+});
+
+/** A controller whose name server does not answer, as dns_get_record() reports it. */
+function npc_address_outage_controller(array $legacy = array()) {
+	$controller = npc_address_controller(array(), $legacy);
+
+	$controller->dnsLookup = fn () => false;
+
+	return $controller;
+}
+
+it('finds a device by its host name while names can not be looked up', function (string $name) {
+	npc_address_devices();
+
+	[$found, $base] = npc_address_cache_run(npc_address_outage_controller(), $name, 'k1');
+
+	expect($found)->toBe('1');
+	expect(npc_test_cache_read(npc_test_cache_file($base))['names']['web1.example'])->toBe('1');
+})->with(array('the same name' => array('web1.example'), 'another case' => array('WEB1.Example'), 'a final dot' => array(' web1.example. ')));
+
+it('refuses a host name that two devices have while names can not be looked up', function () {
+	$GLOBALS['__test_db_results']['db_fetch_assoc']['FROM host'] = array(array('id' => '1', 'hostname' => 'a.example'), array('id' => '2', 'hostname' => 'A.example'));
+
+	[$found] = npc_address_cache_run(npc_address_outage_controller(), 'a.example', 'k1');
+
+	expect($found)->toBeFalse();
+});
+
+it('still finds a device by its address while names can not be looked up', function () {
+	npc_address_devices();
+
+	[$found] = npc_address_cache_run(npc_address_outage_controller(), '198.51.100.7', 'k1');
+
+	expect($found)->toBe('3');
+});
+
+it('does not take a host for absent while names can not be looked up', function (string $address) {
+	npc_address_devices();
+
+	[$found] = npc_address_cache_run(npc_address_outage_controller(), $address, 'k1');
+
+	expect($found)->toBe(NpcSyncController::LOOKUP_FAILED);
+})->with(array('an address' => array('192.0.2.10'), 'another name' => array('new.example')));
+
+it('leaves out a Nagios host whose own name can not be looked up', function () {
+	$GLOBALS['__test_db_results']['db_fetch_assoc']['FROM host'] = array(array('id' => '3', 'hostname' => '198.51.100.7'));
+
+	[$found] = npc_address_cache_run(npc_address_outage_controller(), 'new.example', 'k1');
+
+	expect($found)->toBe(NpcSyncController::LOOKUP_FAILED);
+});
+
+it('reports an absent host when only some device names can not be looked up', function () {
+	npc_address_devices();
+
+	[$found] = npc_address_cache_run(npc_address_outage_controller(array('old.example' => '192.0.2.60')), '192.0.2.99', 'k1');
+
+	expect($found)->toBeNull();
+});
+
+it('keeps the failed lookup in the address cache', function () {
+	npc_address_devices();
+	$controller = npc_address_outage_controller();
+
+	[, $base] = npc_address_cache_run($controller, '192.0.2.10', 'k1');
+	$cache    = file_get_contents(npc_test_cache_file($base));
+
+	$GLOBALS['__test_db_results'] = array();
+	[$found]                      = npc_address_cache_run($controller, '192.0.2.10', 'k1', fn ($file) => file_put_contents($file, $cache));
+
+	expect($found)->toBe(NpcSyncController::LOOKUP_FAILED);
 });

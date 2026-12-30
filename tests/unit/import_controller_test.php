@@ -163,3 +163,13 @@ it('imports nothing for a malformed selection or template', function ($request) 
 	'list as an array'   => array(array('selected_items' => array('11'), 'template_id' => '3')),
 	'bad template'       => array(array('selected_items' => '11', 'template_id' => '-1')),
 ));
+
+it('names the plan for each result of the device search', function ($match, string $plan) {
+	expect((new NpcImportController())->plan($match, array('5' => 'core')))->toBe($plan);
+})->with(array(
+	'lookup failed' => array(0, 'Left out: a name lookup failed, so the address cannot be compared with the Cacti devices'),
+	'ambiguous'     => array(false, 'Left out: the address matches more than one Cacti device'),
+	'known'         => array('5', 'Mapped to the existing device core'),
+	'unnamed'       => array('6', 'Mapped to the existing device 6'),
+	'absent'        => array(null, 'A new device is added'),
+));

@@ -2,6 +2,7 @@
 
 --- 4.0.2 ---
 
+* issue#116: Map an imported Nagios host to the Cacti device with the same host name also while names cannot be looked up, and leave out a host that has no match then; the import added a second device
 * issue#103: Log the required and running PHP versions without a formatting error when installation or activation is refused
 * issue#105: Give every data input method and field that NPC creates its own hash, so two created at the same moment no longer share one
 * issue#111: Include controller and helper PHP files in Pest coverage reports

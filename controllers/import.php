@@ -145,15 +145,7 @@ class NpcImportController extends Controller {
 		$i = 0;
 
 		foreach ($hosts as $host) {
-			$match = $sync->checkHostExists($host['address'], $cache_id);
-
-			if ($match === false) {
-				$plan = __('Left out: the address matches more than one Cacti device', 'npc');
-			} elseif ($match !== null) {
-				$plan = __('Mapped to the existing device %s', ($names[$match] ?? $match), 'npc');
-			} else {
-				$plan = __('A new device is added', 'npc');
-			}
+			$plan = $this->plan($sync->checkHostExists($host['address'], $cache_id), $names);
 
 			$html .= "<tr class='tableRow " . ($i++ % 2 ? 'even' : 'odd') . "'>" .
 				'<td>' . html_escape($host['host_name']) . '</td>' .
@@ -168,6 +160,31 @@ class NpcImportController extends Controller {
 			'</td></tr></table></form></div>';
 
 		return $this->page($html);
+	}
+
+	/**
+	 * plan
+	 *
+	 * What the import will do with a host.
+	 *
+	 * @param  int|string|false|null $match  the result of checkHostExists()
+	 * @param  array                 $names  device descriptions by id
+	 * @return string
+	 */
+	function plan($match, $names) {
+		if ($match === NpcSyncController::LOOKUP_FAILED) {
+			return __('Left out: a name lookup failed, so the address cannot be compared with the Cacti devices', 'npc');
+		}
+
+		if ($match === false) {
+			return __('Left out: the address matches more than one Cacti device', 'npc');
+		}
+
+		if ($match !== null) {
+			return __('Mapped to the existing device %s', ($names[$match] ?? $match), 'npc');
+		}
+
+		return __('A new device is added', 'npc');
 	}
 
 	/**

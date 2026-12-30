@@ -31,6 +31,9 @@ class NpcSyncController extends Controller {
     /** First line of the address cache file; it ends a PHP request for the file. */
     const ADDRESS_CACHE_GUARD = "<?php exit; ?>\n";
 
+    /** checkHostExists(): names could not be looked up, so a match can be missing. No device has this id. */
+    const LOOKUP_FAILED = 0;
+
     /**
      * import
      *
@@ -57,7 +60,8 @@ class NpcSyncController extends Controller {
      *
      * Maps a Nagios host to the Cacti device with its address, or creates the
      * device through api_device_save() and maps it. The host is left alone
-     * when it is already mapped or its address matches more than one device.
+     * when it is already mapped, its address matches more than one device, or
+     * the address cannot be compared because names cannot be looked up.
      *
      * @param  int    $host_object_id  The NPC object id of the Nagios host
      * @param  string $description     The description of a new device
@@ -90,6 +94,11 @@ class NpcSyncController extends Controller {
 
         if ($cactiId === false) {
             $result['message'] = __('The address matches more than one Cacti device', 'npc');
+            return($result);
+        }
+
+        if ($cactiId === self::LOOKUP_FAILED) {
+            $result['message'] = __('A name lookup failed, so the address cannot be compared with the Cacti devices', 'npc');
             return($result);
         }
 
@@ -245,6 +254,14 @@ class NpcSyncController extends Controller {
     var $nameLookup = 'gethostbyname';
 
     /**
+     * Whether the last resolveAddresses() call got no answer for a name, which
+     * is different from an answer that the name does not exist.
+     *
+     * @var bool
+     */
+    var $lookupFailed = false;
+
+    /**
      * checkHostExists
      *
      * This method checks to see if a host exists in
@@ -257,19 +274,29 @@ class NpcSyncController extends Controller {
      * normalizeAddress(). The map is kept in the Cacti cache directory and is
      * rebuilt when the key differs or the file cannot be read.
      *
-     * @return int|string|false|null Device ID, false for ambiguity, null if absent.
+     * Host names are also compared as text, which finds a device while names
+     * cannot be looked up. A host without a match is then not reported as
+     * absent: when no name of a Cacti device could be looked up, or not the
+     * name of the host itself, the result is LOOKUP_FAILED. A few device
+     * names without an answer do not stop the import.
+     *
+     * @return int|string|false|null Device ID, false for ambiguity, null if absent, or LOOKUP_FAILED.
      */
     function checkHostExists($ip, $cache_id) {
         global $config;
 
         $cacheFile = $config['base_path'] . '/cache/npc_address_cache.php';
         $hosts     = null;
+        $names     = array();
+        $failed    = false;
 
         if (is_file($cacheFile) && is_readable($cacheFile)) {
             $cache = $this->readAddressCache($cacheFile);
 
             if (is_array($cache) && ($cache['version'] ?? 0) === 2 && isset($cache['key']) && $cache['key'] === (string) $cache_id && isset($cache['hosts']) && is_array($cache['hosts'])) {
-                $hosts = $cache['hosts'];
+                $hosts  = $cache['hosts'];
+                $names  = $cache['names'] ?? array();
+                $failed = $cache['lookup_failed'] ?? false;
             }
         }
 
@@ -278,31 +305,69 @@ class NpcSyncController extends Controller {
 
             $cacti   = new NpcCactiController();
             $results = $cacti->getHostnames();
+            $found   = false;
 
             for ($i = 0; $i < count($results); $i++) {
-                foreach ($this->resolveAddresses($results[$i]['hostname']) as $address) {
-                    if (array_key_exists($address, $hosts) && $hosts[$address] !== $results[$i]['id']) {
-                        $hosts[$address] = false;
-                    } else {
-                        $hosts[$address] = $results[$i]['id'];
-                    }
+                $addresses = $this->resolveAddresses($results[$i]['hostname']);
+                $failed    = $failed || $this->lookupFailed;
+
+                foreach ($addresses as $address) {
+                    $this->addDevice($hosts, $address, $results[$i]['id']);
+                }
+
+                $name = $this->normalizeName($results[$i]['hostname']);
+
+                if ($name !== '') {
+                    $found = $found || count($addresses);
+                    $this->addDevice($names, $name, $results[$i]['id']);
                 }
             }
 
-            $this->writeAddressCache($cacheFile, $cache_id, $hosts);
+            $failed = $failed && !$found;
+
+            $this->writeAddressCache($cacheFile, $cache_id, $hosts, $names, $failed);
+        }
+
+        $addresses = $this->resolveAddresses($ip);
+        $failed    = $failed || $this->lookupFailed;
+        $name      = $this->normalizeName($ip);
+        $matches   = array_intersect_key($hosts, array_flip($addresses));
+
+        if (array_key_exists($name, $names)) {
+            $matches[] = $names[$name];
         }
 
         $match = null;
-        foreach ($this->resolveAddresses($ip) as $address) {
-            if (array_key_exists($address, $hosts)) {
-                if ($hosts[$address] === false || ($match !== null && $match !== $hosts[$address])) {
-                    return false;
-                }
-                $match = $hosts[$address];
+        foreach ($matches as $id) {
+            if ($id === false || ($match !== null && $match !== $id)) {
+                return false;
             }
+            $match = $id;
         }
 
-        return $match;
+        return $match === null && $failed ? self::LOOKUP_FAILED : $match;
+    }
+
+    /**
+     * Stores the device of an address or name, or false when it has two.
+     *
+     * @return void
+     */
+    private function addDevice(&$map, $key, $id) {
+        $map[$key] = array_key_exists($key, $map) && $map[$key] !== $id ? false : $id;
+    }
+
+    /**
+     * normalizeName
+     *
+     * Returns a host name in the form used to compare names, or an empty
+     * string when the text is an address.
+     *
+     * @param  string $name
+     * @return string
+     */
+    function normalizeName($name) {
+        return($this->normalizeAddress($name) === null ? rtrim(strtolower(trim((string) $name)), '.') : '');
     }
 
     /**
@@ -358,6 +423,8 @@ class NpcSyncController extends Controller {
      * @return array         canonical addresses, empty when nothing resolves
      */
     function resolveAddresses($name) {
+        $this->lookupFailed = false;
+
         $name = trim((string) $name);
 
         $literal = $this->normalizeAddress($name);
@@ -388,21 +455,24 @@ class NpcSyncController extends Controller {
             }
         }
 
+        $this->lookupFailed = $this->lookupFailed && !count($found);
+
         return($found);
     }
 
     /**
      * dnsRecords
      *
-     * The A and AAAA records of a name. A failed lookup gives an empty list.
-     * dns_get_record() reports a failed query as a warning, which the empty
-     * list already says.
+     * The A and AAAA records of a name. A failed lookup gives an empty list
+     * and sets $lookupFailed. dns_get_record() also reports it as a warning.
      *
      * @param  string $name
      * @return array
      */
     function dnsRecords($name) {
         $records = @call_user_func($this->dnsLookup, $name, DNS_A | DNS_AAAA);
+
+        $this->lookupFailed = !is_array($records);
 
         return(is_array($records) ? $records : array());
     }
@@ -433,7 +503,7 @@ class NpcSyncController extends Controller {
      *
      * @return void
      */
-    private function writeAddressCache($cacheFile, $cache_id, $hosts) {
+    private function writeAddressCache($cacheFile, $cache_id, $hosts, $names, $failed) {
         if (!is_dir(dirname($cacheFile)) || !is_writable(dirname($cacheFile))) {
             $this->logger('warn', get_class($this), __FUNCTION__, 'Unable to create the address cache in ' . dirname($cacheFile));
             return;
@@ -447,7 +517,7 @@ class NpcSyncController extends Controller {
 
         $tmp = tempnam(dirname($cacheFile), 'npc');
 
-        $bytes = file_put_contents($tmp, self::ADDRESS_CACHE_GUARD . json_encode(array('version' => 2, 'key' => (string) $cache_id, 'hosts' => $hosts)));
+        $bytes = file_put_contents($tmp, self::ADDRESS_CACHE_GUARD . json_encode(array('version' => 2, 'key' => (string) $cache_id, 'hosts' => $hosts, 'names' => $names, 'lookup_failed' => $failed)));
 
         if ($bytes === false || is_dir($cacheFile) || !rename($tmp, $cacheFile)) {
             $this->logger('warn', get_class($this), __FUNCTION__, 'Unable to write the address cache ' . $cacheFile);

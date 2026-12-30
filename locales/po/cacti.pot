@@ -95,6 +95,14 @@ msgstr ""
 msgid "Import"
 msgstr ""
 
+#: controllers/import.php controllers/layout.php
+msgid "Cancel"
+msgstr ""
+
+#: controllers/import.php
+msgid "Left out: a name lookup failed, so the address cannot be compared with the Cacti devices"
+msgstr ""
+
 #: controllers/import.php
 msgid "Left out: the address matches more than one Cacti device"
 msgstr ""
@@ -106,10 +114,6 @@ msgstr ""
 
 #: controllers/import.php
 msgid "A new device is added"
-msgstr ""
-
-#: controllers/import.php controllers/layout.php
-msgid "Cancel"
 msgstr ""
 
 #: controllers/import.php
@@ -442,6 +446,10 @@ msgstr ""
 
 #: controllers/sync.php
 msgid "The address matches more than one Cacti device"
+msgstr ""
+
+#: controllers/sync.php
+msgid "A name lookup failed, so the address cannot be compared with the Cacti devices"
 msgstr ""
 
 #: controllers/sync.php
