@@ -174,6 +174,20 @@ it('returns only the newest stored check as host perfdata', function () {
 	expect($rows)->toBe(array(array('perfdata' => 'new=3')));
 });
 
+it('finds the newest stored check of a host by its name', function () {
+	$pdo = $GLOBALS['npc_db'];
+
+	foreach (array('2026-01-01 00:00:01' => 'old=1', '2026-01-01 00:00:03' => 'new=3') as $time => $perfdata) {
+		npc_db_insert($pdo, 'host_check', array(99, 9100, $time, $perfdata));
+	}
+
+	npc_db_insert($pdo, 'object', array(9100, 99, 1, 'web-by-name', ''));
+	$pdo->exec('UPDATE npc_objects SET is_active = 1 WHERE object_id = 9100');
+
+	expect((new NpcHostsController())->getPerfData(null, 'web-by-name'))->toBe(array(array('perfdata' => 'new=3')));
+	expect((new NpcHostsController())->getPerfData(null, 'no such host'))->toBe(array());
+});
+
 it('adds the importance column to the contacts table on upgrade', function () {
 	$pdo = $GLOBALS['npc_db'];
 

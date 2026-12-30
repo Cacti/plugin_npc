@@ -50,3 +50,41 @@ it('reads the newest host check for a host', function () {
 	expect($run['stderr'])->toBe('');
 	expect($run['stdout'])->toBe("rta:0.5 pl:0 \n");
 });
+
+it('reads the newest check of a host given by name', function (string $script, array $args) {
+	$run = npc_e2e_run(array(
+		'script' => $script,
+		'args'   => array_merge($args, array('--type=host', '--host=web1')),
+		'rows'   => array('db_fetch_assoc_prepared' => array('o.name1 = ?' => array(array('perfdata' => 'rta=0.5ms;100;200;0')))),
+	));
+
+	expect($run['stderr'])->toBe('');
+	expect($run['stdout'])->toBe("rta:0.5 \n");
+	expect(npc_e2e_calls($run, 'db_fetch_assoc_prepared')[0]['params'])->toBe(array('web1'));
+})->with(array(
+	'perfdata.php' => array('perfdata.php', array()),
+	'cli.php'      => array('cli.php', array('--perfdata')),
+));
+
+it('refuses the performance history of a host with a message', function (array $args) {
+	$run = npc_e2e_run(array('script' => 'cli.php', 'args' => array_merge(array('--perf-history', '--host=web1'), $args)));
+
+	expect($run['stderr'])->toBe("ERROR: --perf-history works for services only. Give --host=<host name> and --service=<service description>.\n");
+	expect($run['stdout'])->toBe('');
+	expect($run['calls'])->toBe(array());
+})->with(array(
+	'host type'         => array(array('--type=host')),
+	'no service'        => array(array()),
+	'host with service' => array(array('--type=host', '--service=Load')),
+));
+
+it('prints the performance history of a service', function () {
+	$run = npc_e2e_run(array(
+		'script' => 'cli.php',
+		'args'   => array('--perf-history', '--host=web1', '--service=Load', '--begin=2026-01-01'),
+		'rows'   => array('db_fetch_assoc_prepared' => array('FROM npc_servicechecks' => array(array('end_time' => '2026-01-01 00:05:00', 'perfdata' => 'load1=0.5')))),
+	));
+
+	expect($run['stderr'])->toBe('');
+	expect($run['stdout'])->toBe("2026-01-01 00:05:00 load1=0.5\n");
+});

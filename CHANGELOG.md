@@ -8,6 +8,7 @@
 * issue#114: Keep the Nagios host mapping of a device that is saved without the device form, for example by `cli/change_device.php`; every such save removed the mapping. Mappings that were removed before are not restored; select the Nagios host again
 * issue#114: Send names and comments to Nagios as they are written. Punctuation and links were removed on the way, so a command for a service such as `Disk (C:)` did not reach it although success was reported. A value the command format cannot carry, such as a line break in a comment, is now refused with a message that says why. A semicolon in the comment of a downtime still becomes a space, because Nagios drops the text after it
 * issue#114: Report a hostgroup downtime of services and hosts as failed when its second command could not be sent
+* issue#114: Find the host given by name with `--type=host --host=<host name>` in `perfdata.php` and `cli.php`, and refuse `--perf-history` for a host with a message instead of a fatal error
 
 --- 4.0.1 ---
 
