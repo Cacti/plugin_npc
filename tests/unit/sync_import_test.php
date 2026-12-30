@@ -115,7 +115,7 @@ it('builds the address cache from Cacti devices behind a line that ends a PHP re
 	$file               = npc_test_cache_file($base);
 
 	expect($found)->toBe(4);
-	expect(npc_test_cache_read($file))->toBe(array('version' => 2, 'key' => 'k1', 'hosts' => array('127.0.0.1' => 4), 'names' => array(), 'lookup_failed' => false, 'unanswered' => array()));
+	expect(npc_test_cache_read($file))->toBe(array('version' => 2, 'key' => 'k1', 'hosts' => array('127.0.0.1' => 4), 'names' => array(), 'lookup_failed' => false, 'unanswered' => array(), 'left' => 0, 'answers' => array()));
 	expect(substr(sprintf('%o', fileperms($file)), -4))->toBe('0600');
 	expect(glob($base . '/cache/*'))->toBe(array($file));
 	expect(shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file)))->toBeNull();

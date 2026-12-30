@@ -126,7 +126,7 @@ class NpcImportController extends Controller {
 
 		/* A new key builds the address map once for this import; save reuses it. */
 		$cache_id = bin2hex(random_bytes(8));
-		$sync     = new NpcSyncController();
+		$sync     = $this->deviceSearch();
 		$names    = $this->deviceNames();
 
 		$html = $this->boxStart(__('Import Nagios Hosts', 'npc')) . '</table>' .
@@ -153,7 +153,7 @@ class NpcImportController extends Controller {
 				'<td>' . html_escape($plan) . '</td></tr>';
 		}
 
-		$html .= '</tbody></table>' . $this->unansweredNotice($sync->unanswered) .
+		$html .= '</tbody></table>' . $this->unansweredNotice($sync->unanswered) . $this->leftNotice($sync->namesLeft) .
 			"<table class='cactiTable'><tr><td class='saveRow'>" .
 			"<a class='ui-button ui-corner-all ui-widget' href='" . self::PAGE . "'>" . __esc('Cancel', 'npc') . '</a> ' .
 			"<input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Continue', 'npc') . "'>" .
@@ -178,6 +178,31 @@ class NpcImportController extends Controller {
 		$names = implode(', ', array_column(array_slice($devices, 0, 10), 0)) . (cacti_sizeof($devices) > 10 ? ', ...' : '');
 
 		return '<p>' . html_escape(__('The names of these Cacti devices could not be looked up. Check that they are not in the list above before you continue: %s', $names, 'npc')) . '</p>';
+	}
+
+	/**
+	 * leftNotice
+	 *
+	 * Tells how many device names the next import still has to look up.
+	 *
+	 * @param  int $count  NpcSyncController::$namesLeft
+	 * @return string  a paragraph, empty without such names
+	 */
+	function leftNotice($count) {
+		if ($count === 0) {
+			return '';
+		}
+
+		return '<p>' . html_escape(__('Device names not looked up yet: %d. The time for lookups was over, so hosts without a match are left out. Start the import again to go on with these names.', $count, 'npc')) . '</p>';
+	}
+
+	/**
+	 * The search for the device of a host, so a test can replace it.
+	 *
+	 * @return NpcSyncController
+	 */
+	protected function deviceSearch() {
+		return new NpcSyncController();
 	}
 
 	/**
@@ -235,7 +260,7 @@ class NpcImportController extends Controller {
 			return '';
 		}
 
-		$sync   = new NpcSyncController();
+		$sync   = $this->deviceSearch();
 		$failed = false;
 		$lines  = array();
 

@@ -95,10 +95,12 @@ is shown to users who hold the Devices realm as well as the NPC realm.
    Cacti devices that are host names are looked up. Host names are also
    compared as text. While names cannot be looked up, a host without a match
    is left out, because its device can already exist; repeat the import later.
-   When only some device names get no answer, a host with the same first part
-   of the name as such a device is left out, and the page lists these devices.
-   No more names are looked up after about 30 seconds of slow lookups; hosts
-   without a match are then left out too.
+   When only some device names get no answer, a host with the name of such a
+   device, with or without its domain, is left out, and the page lists these
+   devices. Lookups stop after about 30 seconds of slow answers or 2 minutes in
+   total. The page then tells how many names are left, and hosts without a
+   match are left out. Start the import again within an hour to go on with
+   these names. Names without an answer are looked up last then.
 
 3. Click Continue to import. New devices take the host name as description,
    the Nagios address as hostname and the SNMP and availability defaults of

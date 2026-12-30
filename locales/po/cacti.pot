@@ -105,6 +105,11 @@ msgid "The names of these Cacti devices could not be looked up. Check that they 
 msgstr ""
 
 #: controllers/import.php
+#, php-format
+msgid "Device names not looked up yet: %d. The time for lookups was over, so hosts without a match are left out. Start the import again to go on with these names."
+msgstr ""
+
+#: controllers/import.php
 msgid "Left out: a name lookup failed, so the address cannot be compared with the Cacti devices"
 msgstr ""
 

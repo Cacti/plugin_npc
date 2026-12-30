@@ -184,3 +184,38 @@ it('names the devices whose names got no answer', function () {
 	$many = $import->unansweredNotice(array_map(fn ($i) => array("h$i.example", ''), range(1, 12)));
 	expect($many)->toContain('h10.example, ...')->not->toContain('h11.example');
 });
+
+/** An import page with a device search that records what it is asked. */
+function npc_import_page_with_search() {
+	return new class extends NpcImportController {
+		public $search;
+
+		protected function deviceSearch() {
+			return $this->search = new class extends NpcSyncController {
+				var $seen = array();
+
+				function checkHostExists($ip, $cache_id, $host_name = '') {
+					$this->seen[]     = array($ip, $host_name);
+					$this->unanswered = array(array('dead<1>.example', ''));
+					$this->namesLeft  = 7;
+
+					return self::LOOKUP_FAILED;
+				}
+			};
+		}
+	};
+}
+
+it('shows on the page which names got no answer and how many are left', function () {
+	$_REQUEST = array('chk_11' => 'on', 'template_id' => '3');
+	$import   = npc_import_page_with_search();
+	$html     = $import->confirm();
+
+	expect($import->search->seen)->toBe(array(array('192.0.2.21', 'db1')));
+	expect($html)->toContain('before you continue: dead&lt;1&gt;.example</p>');
+	expect($html)->toContain('<p>Device names not looked up yet: 7. The time for lookups was over, so hosts without a match are left out. Start the import again to go on with these names.</p>');
+});
+
+it('shows no notice when every name was looked up', function () {
+	expect((new NpcImportController())->leftNotice(0))->toBe('');
+});
