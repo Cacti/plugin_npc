@@ -128,6 +128,12 @@ you started:
     and comment.
   * Schedule Check: the time of the check, forced or not.
 
+  A comment is one line of text. Names and comments are sent as they are
+  written, except that a semicolon in a downtime comment becomes a space,
+  because Nagios would drop the text after it. A value the Nagios command
+  format cannot carry, such as a line break, is refused with a message and
+  nothing is sent.
+
   The author of a comment, acknowledgement or downtime is always the Cacti
   user who sends it; the Author field shows it and cannot be changed.
 

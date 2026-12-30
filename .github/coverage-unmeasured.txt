@@ -1,0 +1,5 @@
+# Entry points: npc.php needs a Cacti session and cli.php a command line. The
+# tests in tests/e2e run both in a PHP subprocess, so they are never in the
+# coverage report of the unit process.
+cli.php
+npc.php

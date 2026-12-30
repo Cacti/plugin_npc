@@ -201,12 +201,6 @@ class NpcNagiosController extends Controller {
 					}
 				}
 
-				if ($k == 'comment') {
-					$value = str_replace(array("\r", "\n"), '<br />', $value);
-					$value = str_replace("&nbsp;", ' ', $value);
-					$value = str_replace(";", ' ', $value);
-				}
-
 				$args[$k] = $value;
 			}
 		}
@@ -229,7 +223,11 @@ class NpcNagiosController extends Controller {
 		if ($cmd == "SCHEDULE_HOSTGROUP_SVC_DOWNTIME" && isset($params['hosts']) && $params['hosts'] === 'true') {
 			$cmd = 'SCHEDULE_HOSTGROUP_HOST_DOWNTIME';
 			$nagios->setCommand($cmd, $args);
-			$backend->sendCommand(rtrim($nagios->getCommand(), "\n"));
+			$sent = $backend->sendCommand(rtrim($nagios->getCommand(), "\n"));
+
+			if ($sent !== true) {
+				return(json_encode(array('success' => false, 'msg' => $sent)));
+			}
 		}
 
 		return(json_encode(array('success' => true)));

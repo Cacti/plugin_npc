@@ -185,10 +185,11 @@ if (is_array($_REQUEST)) {
 				continue;
 			}
 
-			if ($parm === 'searchFields' || $parm === 'data') {
+			if ($parm === 'searchFields' || $parm === 'data' || ($module === 'nagios' && $action === 'command')) {
 				/* JSON documents. The search sanitizer would strip their quotes; the
 				   controllers only decode them and match field names against fixed
-				   maps. */
+				   maps. Nagios command values must reach Nagios as they are, so
+				   NagiosCmd::setCommand() refuses a bad value instead. */
 				$parsed = get_nfilter_request_var($key);
 				$parsed = is_string($parsed) ? $parsed : '';
 			} else {
