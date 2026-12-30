@@ -283,7 +283,7 @@ it('keeps the plans of the last five confirmation pages', function () {
 	}
 
 	expect(array_map('strval', array_keys($_SESSION['npc_import'])))->toBe(array_slice($keys, 1));
-	expect($_SESSION['npc_import'][$keys[5]])->toBe(array(11, 12));
+	expect($_SESSION['npc_import'][$keys[5]])->toBe(array(11 => 5, 12 => null));
 });
 
 it('tells on the page that the address cache can not be written', function () {
@@ -292,4 +292,31 @@ it('tells on the page that the address cache can not be written', function () {
 
 	expect(substr_count(npc_import_page_with_results(array(), true)->confirm(), $notice))->toBe(1);
 	expect(npc_import_page_with_results(array())->confirm())->not->toContain('address cache');
+});
+
+it('does not add a host that the confirmation page mapped to a device', function () {
+	$_REQUEST = array('chk_11' => 'on', 'template_id' => '3');
+	$html     = npc_import_page_with_results(array('192.0.2.21' => '5'))->confirm();
+
+	preg_match("/name='cache_id' value='([0-9a-f]{16})'/", $html, $key);
+	expect($html)->toContain('<td>Mapped to the existing device core &lt;v6&gt;</td>');
+
+	/* By now the search no longer finds that device. */
+	$_REQUEST = array('selected_items' => '11', 'template_id' => '3', 'cache_id' => $key[1]);
+	npc_import_page_with_results(array())->save();
+
+	expect($GLOBALS['__test_device_saves'])->toBe(array());
+	expect($GLOBALS['__test_messages'][0]['message'])->toBe('db1: The device that the confirmation page showed for this host was not found. Start the import again');
+	expect($GLOBALS['__test_messages'][0]['level'])->toBe(MESSAGE_LEVEL_ERROR);
+});
+
+it('keeps the plan of a page whose key has only digits', function () {
+	npc_import_test_planned(array(11), '1234567890123456');
+	$_REQUEST = array('chk_12' => 'on', 'template_id' => '3');
+	npc_import_page_with_results(array())->confirm();
+
+	$_REQUEST = array('selected_items' => '11', 'template_id' => '3', 'cache_id' => '1234567890123456');
+	npc_import_page_with_results(array())->save();
+
+	expect($GLOBALS['__test_device_saves'])->toHaveCount(1);
 });

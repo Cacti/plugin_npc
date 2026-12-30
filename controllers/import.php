@@ -150,7 +150,7 @@ class NpcImportController extends Controller {
 			$plan  = $this->plan($match, $names);
 
 			if (!in_array($match, array(false, NpcSyncController::LOOKUP_FAILED, NpcSyncController::NAME_FAILED, NpcSyncController::NAME_SKIPPED), true)) {
-				$planned[] = $host['host_object_id'];
+				$planned[$host['host_object_id']] = $match;
 			}
 
 			$html .= "<tr class='tableRow " . ($i++ % 2 ? 'even' : 'odd') . "'>" .
@@ -159,7 +159,7 @@ class NpcImportController extends Controller {
 				'<td>' . html_escape($plan) . '</td></tr>';
 		}
 
-		/* save() imports only these hosts. Several pages can be open at a time. */
+		/* save() imports only these hosts, each with the device shown. Several pages can be open at a time. */
 		$_SESSION['npc_import'] = array_slice($_SESSION['npc_import'] ?? array(), -4, null, true) + array($cache_id => $planned);
 
 		$html .= '</tbody></table>' . $this->unansweredNotice($sync->unanswered) . $this->leftNotice($sync->namesLeft) . $this->cacheNotice($sync->cacheUnwritable) .
@@ -289,14 +289,14 @@ class NpcImportController extends Controller {
 		foreach ($hosts as $host) {
 			$name = html_escape($host['host_name']);
 
-			if (!in_array($host['host_object_id'], $planned, true)) {
+			if (!array_key_exists($host['host_object_id'], $planned)) {
 				$failed  = true;
 				$lines[] = $name . ': ' . __esc('Left out, because the confirmation page did not plan to import this host. Start the import again', 'npc');
 
 				continue;
 			}
 
-			$result = $sync->importHost($host['host_object_id'], $host['host_name'], $host['address'], $template, $cache_id);
+			$result = $sync->importHost($host['host_object_id'], $host['host_name'], $host['address'], $template, $cache_id, $planned[$host['host_object_id']] === null);
 			$failed = $failed || !$result['mapped'];
 
 			if ($result['imported']) {

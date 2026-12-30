@@ -83,9 +83,10 @@ class NpcSyncController extends Controller {
      * @param  string $address         The address of the Nagios host
      * @param  mixed  $template_id     The device template of a new device, 0 for none
      * @param  string $cache_id        The key of the address cache, see checkHostExists()
+     * @param  bool   $add             Whether a device may be added when none is found
      * @return array  imported, mapped, message and the Cacti device id or null
      */
-    function importHost($host_object_id, $description, $address, $template_id, $cache_id) {
+    function importHost($host_object_id, $description, $address, $template_id, $cache_id, $add = true) {
         $result = array('imported' => false, 'mapped' => false, 'message' => '', 'id' => null);
 
         if (!api_user_realm_auth('host.php')) {
@@ -128,6 +129,11 @@ class NpcSyncController extends Controller {
             $result['mapped']  = true;
             $result['id']      = $cactiId;
             $result['message'] = __('The host already existed in Cacti with device ID: %s', $cactiId, 'npc');
+            return($result);
+        }
+
+        if (!$add) {
+            $result['message'] = __('The device that the confirmation page showed for this host was not found. Start the import again', 'npc');
             return($result);
         }
 

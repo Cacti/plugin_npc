@@ -75,9 +75,9 @@ if (!function_exists('npc_import_test_boot')) {
 	}
 
 	/**
-	 * Let a save start as after a confirmation page that planned these hosts.
+	 * Let a save start as after a confirmation page that planned a new device for these hosts.
 	 */
 	function npc_import_test_planned($ids, $page = '0123456789abcdef') {
-		$_SESSION['npc_import'] = array($page => $ids);
+		$_SESSION['npc_import'] = array($page => array_fill_keys($ids, null));
 	}
 }

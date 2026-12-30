@@ -481,6 +481,10 @@ msgid "The host already existed in Cacti with device ID: %s"
 msgstr ""
 
 #: controllers/sync.php
+msgid "The device that the confirmation page showed for this host was not found. Start the import again"
+msgstr ""
+
+#: controllers/sync.php
 msgid "Invalid import parameters"
 msgstr ""
 

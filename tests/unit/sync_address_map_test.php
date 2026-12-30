@@ -797,3 +797,13 @@ it('says once that the address cache can not be written', function (string $kind
 	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
 	expect($GLOBALS['__test_cacti_log'][0])->toContain($base . '/cache')->toContain('No new host is imported while a device name gets no answer');
 })->with(array('no directory', 'a directory in place of the file'));
+
+it('builds a new address map when the same object gets another import key', function () {
+	$controller = npc_address_controller();
+
+	$GLOBALS['__test_db_results']['db_fetch_assoc']['FROM host'] = array(array('id' => '3', 'hostname' => '192.0.2.7'));
+	expect(npc_address_cache_run($controller, '192.0.2.7', 'k1')[0])->toBe('3');
+
+	$GLOBALS['__test_db_results']['db_fetch_assoc']['FROM host'] = array(array('id' => '4', 'hostname' => '192.0.2.7'));
+	expect(npc_address_cache_run($controller, '192.0.2.7', 'k2')[0])->toBe('4');
+});
