@@ -5,6 +5,7 @@
 * issue#103: Log the required and running PHP versions without a formatting error when installation or activation is refused
 * issue#105: Give every data input method and field that NPC creates its own hash, so two created at the same moment no longer share one
 * issue#111: Include controller and helper PHP files in Pest coverage reports
+* issue#114: Keep the Nagios host mapping of a device that is saved without the device form, for example by `cli/change_device.php`; every such save removed the mapping. Mappings that were removed before are not restored; select the Nagios host again
 
 --- 4.0.1 ---
 

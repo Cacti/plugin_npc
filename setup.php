@@ -380,11 +380,19 @@ function npc_config_form() {
 	$fields_host_edit = $fields_host_edit3;
 }
 
+/**
+ * Add the Nagios host mapping of the device form to a device being saved.
+ *
+ * Cacti also calls this hook for devices saved without the form, for example
+ * by cli/change_device.php. The stored mapping is kept then.
+ *
+ * @param array $save the host row about to be saved
+ *
+ * @return array the row
+ */
 function npc_api_device_save($save) {
 	if (isset_request_var('npc_host_object_id')) {
 		$save['npc_host_object_id'] = form_input_validate(get_filter_request_var('npc_host_object_id'), 'npc_host_object_id', '^[0-9]+$', true, 3);
-	} else {
-		$save['npc_host_object_id'] = form_input_validate('', 'npc_host_object_id', '', true, 3);
 	}
 
 	return $save;
