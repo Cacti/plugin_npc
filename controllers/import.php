@@ -175,25 +175,28 @@ class NpcImportController extends Controller {
 			return '';
 		}
 
-		$names = implode(', ', array_column(array_slice($devices, 0, 10), 0)) . (cacti_sizeof($devices) > 10 ? ', ...' : '');
-
-		return '<p>' . html_escape(__('The names of these Cacti devices could not be looked up. Check that they are not in the list above before you continue: %s', $names, 'npc')) . '</p>';
+		return '<p>' . html_escape(__('The names of these Cacti devices could not be looked up. Check that they are not in the list above before you continue: %s', $this->firstNames(array_column($devices, 0)), 'npc')) . '</p>';
 	}
 
 	/**
 	 * leftNotice
 	 *
-	 * Tells how many device names the next import still has to look up.
+	 * Tells which device names the next import still has to look up.
 	 *
-	 * @param  int $count  NpcSyncController::$namesLeft
+	 * @param  array $names  NpcSyncController::$namesLeft
 	 * @return string  a paragraph, empty without such names
 	 */
-	function leftNotice($count) {
-		if ($count === 0) {
+	function leftNotice($names) {
+		if (!cacti_sizeof($names)) {
 			return '';
 		}
 
-		return '<p>' . html_escape(__('Device names not looked up yet: %d. The time for lookups was over, so hosts without a match are left out. Start the import again to go on with these names.', $count, 'npc')) . '</p>';
+		return '<p>' . html_escape(__('Cacti device names without a result: %d (%s). The time for lookups was over or the name server did not answer, so hosts without a match are left out. Start the import again to go on with these names.', cacti_sizeof($names), $this->firstNames($names), 'npc')) . '</p>';
+	}
+
+	/** The first ten names of a list as text. */
+	private function firstNames($names) {
+		return implode(', ', array_slice($names, 0, 10)) . (cacti_sizeof($names) > 10 ? ', ...' : '');
 	}
 
 	/**
@@ -217,6 +220,10 @@ class NpcImportController extends Controller {
 	function plan($match, $names) {
 		if ($match === NpcSyncController::LOOKUP_FAILED) {
 			return __('Left out: a name lookup failed, so the address cannot be compared with the Cacti devices', 'npc');
+		}
+
+		if ($match === NpcSyncController::NAME_FAILED || $match === NpcSyncController::NAME_SKIPPED) {
+			return __('Left out: %s', $this->deviceSearch()->nameMessage($match), 'npc');
 		}
 
 		if ($match === false) {

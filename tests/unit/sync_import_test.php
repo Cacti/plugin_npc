@@ -115,7 +115,7 @@ it('builds the address cache from Cacti devices behind a line that ends a PHP re
 	$file               = npc_test_cache_file($base);
 
 	expect($found)->toBe(4);
-	expect(npc_test_cache_read($file))->toBe(array('version' => 2, 'key' => 'k1', 'hosts' => array('127.0.0.1' => 4), 'names' => array(), 'lookup_failed' => false, 'unanswered' => array(), 'left' => 0, 'answers' => array()));
+	expect(npc_test_cache_read($file))->toBe(array('version' => 2, 'key' => 'k1', 'hosts' => array('127.0.0.1' => 4), 'names' => array(), 'lookup_failed' => false, 'unanswered' => array(), 'late' => array(), 'left' => array(), 'answers' => array()));
 	expect(substr(sprintf('%o', fileperms($file)), -4))->toBe('0600');
 	expect(glob($base . '/cache/*'))->toBe(array($file));
 	expect(shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file)))->toBeNull();
@@ -352,3 +352,17 @@ it('passes the Nagios host name to the search for the device', function () {
 	$controller->importHost(10, 'web1', '192.0.2.10', 7, 'k');
 	expect($controller->seen)->toBe(array('192.0.2.10', 'web1'));
 });
+
+it('tells which hosts hold back the others', function (int $match, string $message) {
+	$controller = new class extends NpcSyncController {
+		var $match;
+		function checkHostExists($ip, $cache_id, $host_name = '') { return $this->match; }
+	};
+	$controller->match = $match;
+
+	expect($controller->import(npc_sync_params()))->toEndWith('|0|0|' . $message);
+	expect($GLOBALS['__test_db_calls'])->toBe([]);
+})->with(array(
+	'no answer'     => array(-1, 'The name of this host got no answer. Leave the host out of the next import if it holds back others'),
+	'not looked up' => array(-2, 'The time for lookups was over before the name of this host. Import it again without the hosts whose own names got no answer'),
+));

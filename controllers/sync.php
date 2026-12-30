@@ -34,13 +34,19 @@ class NpcSyncController extends Controller {
     /** checkHostExists(): names could not be looked up, so a match can be missing. No device has this id. */
     const LOOKUP_FAILED = 0;
 
-    /** Seconds that lookups of one second or more may take together; no more names are looked up after that. */
+    /** checkHostExists(): the name of the Nagios host got no answer. */
+    const NAME_FAILED = -1;
+
+    /** checkHostExists(): the time was over before the name of the Nagios host was looked up. */
+    const NAME_SKIPPED = -2;
+
+    /**
+     * Seconds after which no more names are looked up. One lookup can take 20
+     * seconds, and many web servers end a request after 60.
+     */
     const LOOKUP_SECONDS = 30;
 
-    /** Seconds that all lookups may take together. */
-    const LOOKUP_SECONDS_TOTAL = 120;
-
-    /** Seconds that the next import can use the answers of one that did not look up every name. */
+    /** Seconds that the next import can use the results of one that ran out of time. */
     const ANSWER_SECONDS = 3600;
 
     /**
@@ -111,6 +117,11 @@ class NpcSyncController extends Controller {
             return($result);
         }
 
+        if ($cactiId === self::NAME_FAILED || $cactiId === self::NAME_SKIPPED) {
+            $result['message'] = $this->nameMessage($cactiId);
+            return($result);
+        }
+
         if ($cactiId !== null) {
             $cacti->mapHost($host_object_id, $cactiId);
             $this->logger('info', get_class($this), __FUNCTION__ , $description . " already existed and was mapped.");
@@ -144,6 +155,20 @@ class NpcSyncController extends Controller {
         $result['message']  = __('Success - new device-id: (%s)', $id, 'npc');
 
         return($result);
+    }
+
+    /**
+     * nameMessage
+     *
+     * Tells why the name of a Nagios host has no result.
+     *
+     * @param  int $result  NAME_FAILED or NAME_SKIPPED
+     * @return string
+     */
+    function nameMessage($result) {
+        return $result === self::NAME_FAILED ?
+            __('The name of this host got no answer. Leave the host out of the next import if it holds back others', 'npc') :
+            __('The time for lookups was over before the name of this host. Import it again without the hosts whose own names got no answer', 'npc');
     }
 
     /**
@@ -285,14 +310,11 @@ class NpcSyncController extends Controller {
      */
     var $clock = 'microtime';
 
-    /** @var float Seconds spent in lookups of one second or more. */
+    /** @var float Seconds spent in lookups. */
     var $lookupTime = 0.0;
 
-    /** @var float Seconds spent in all lookups. */
-    var $lookupTimeTotal = 0.0;
-
-    /** @var int Device names not looked up yet because the time was over. checkHostExists() sets it. */
-    var $namesLeft = 0;
+    /** @var array Device names without a result, see buildAddressMap(). checkHostExists() sets it. */
+    var $namesLeft = array();
 
     /**
      * The devices whose names got no answer, each as its host name and
@@ -316,17 +338,17 @@ class NpcSyncController extends Controller {
      * rebuilt when the key differs or the file cannot be read.
      *
      * Host names are also compared as text, which finds a device while names
-     * cannot be looked up. A host without a match is then not reported as
-     * absent, but as LOOKUP_FAILED, in these cases: its own name got no answer,
-     * the name server answered for no device, the time was over before each
-     * device name was looked up once, or its address or Nagios host name can be
-     * the name of a device without an answer, see isUnanswered(). Other hosts
-     * can still be imported while a few device names get no answer.
+     * cannot be looked up. A host without a match is reported as absent only
+     * when each device name has a result: an answer, or repeatedly none from a
+     * name server that answers for other names. Its address or Nagios host name
+     * must also not be the possible name of a device without an answer, see
+     * isUnanswered(). Otherwise the result is LOOKUP_FAILED. It is NAME_FAILED
+     * or NAME_SKIPPED when the host's own name has no result.
      *
      * @param  string $ip         The address of the Nagios host, or its name
      * @param  string $cache_id   The key of the address cache
      * @param  string $host_name  The Nagios host name
-     * @return int|string|false|null Device ID, false for ambiguity, null if absent, or LOOKUP_FAILED.
+     * @return int|string|false|null Device ID, false for ambiguity, null if absent, or one of the constants above.
      */
     function checkHostExists($ip, $cache_id, $host_name = '') {
         global $config;
@@ -346,10 +368,10 @@ class NpcSyncController extends Controller {
         $failed = $map['lookup_failed'] ?? false;
 
         $this->unanswered = $map['unanswered'] ?? array();
-        $this->namesLeft  = $map['left'] ?? 0;
+        $this->namesLeft  = $map['left'] ?? array();
 
+        $skipped   = $this->isTimeOver();
         $addresses = $this->resolveAddresses($ip);
-        $failed    = $failed || $this->lookupFailed;
         $name      = $this->normalizeName($ip);
         $matches   = array_intersect_key($hosts, array_flip($addresses));
 
@@ -365,6 +387,10 @@ class NpcSyncController extends Controller {
             $match = $id;
         }
 
+        if ($match === null && $this->lookupFailed) {
+            return $skipped ? self::NAME_SKIPPED : self::NAME_FAILED;
+        }
+
         if ($match === null && ($failed || $this->isUnanswered(array($name, $this->normalizeName($host_name))))) {
             return self::LOOKUP_FAILED;
         }
@@ -375,10 +401,14 @@ class NpcSyncController extends Controller {
     /**
      * buildAddressMap
      *
-     * Looks up the names of the Cacti devices. Names that got no answer in the
-     * last import come last, so they do not use up the time for the others.
-     * When that import had names left, its answers are used again. One of them
-     * is looked up first, to see whether the name server still answers.
+     * Looks up the names of the Cacti devices. A name without an answer is
+     * taken for a dead name only when it got none in an earlier import either
+     * and the name server still answers right after it. Until then the name is
+     * left, like the names there was no time for, and no host may be added.
+     *
+     * Names that got no answer in the last import come last, so they do not use
+     * up the time for the others. When the time was over, the next import uses
+     * the results of this one and goes on with the names that are left.
      *
      * @param  string $cache_id  the key of this import
      * @param  array  $last      the map of the last import, or an empty array
@@ -386,84 +416,99 @@ class NpcSyncController extends Controller {
      */
     private function buildAddressMap($cache_id, $last) {
         $cacti   = new NpcCactiController();
-        $hosts   = array();
-        $names   = array();
-        $left    = array();
-        $asked   = array();
-        $skipped = array();
-        $found   = false;
+        $devices = $cacti->getHostnames();
         $now     = call_user_func($this->clock, true);
-        $dead    = array_flip(array_column($last['unanswered'] ?? array(), 0));
-        $answers = array_filter($last['answers'] ?? array(), fn ($answer) => $answer['time'] > $now - self::ANSWER_SECONDS);
-        $probe   = array_search(true, array_column($answers, 'server'), true);
-        $probe   = $probe === false ? null : (string) array_keys($answers)[$probe];
+        $late    = array_flip($last['late'] ?? array());
+        $results = array_filter($last['answers'] ?? array(), fn ($result) => $result['time'] > $now - self::ANSWER_SECONDS);
+        $working = array_search(true, array_map(fn ($result) => $result['server'], $results), true);
         $queue   = array();
+        $failed  = array();
 
-        unset($answers[$probe ?? '']);
-
-        foreach ($cacti->getHostnames() as $device) {
+        foreach ($devices as $device) {
             $name = $this->normalizeName($device['hostname']);
 
-            $queue[$name === $probe ? -2 : ($dead[$name] ?? -1)][] = array($name, $device);
+            if ($name !== '' && !isset($results[$name])) {
+                $queue[$name] = $late[$name] ?? -1;
+            }
         }
 
-        ksort($queue);
+        asort($queue);
 
-        foreach (array_merge(...array_values($queue)) as list($name, $device)) {
-            if ($name === '') {
-                $addresses = $this->resolveAddresses($device['hostname']);
-            } else {
-                $this->addDevice($names, $name, $device['id']);
+        foreach (array_map('strval', array_keys($queue)) as $name) {
+            if ($this->isTimeOver()) {
+                break;
+            }
 
-                $unanswered = array($name, $this->normalizeName($device['description'] ?? ''));
+            $addresses = $this->resolveAddresses($name);
 
-                if (!isset($answers[$name]) && $this->isTimeOver()) {
-                    if (isset($dead[$name])) {
-                        $skipped[] = $unanswered;
-                    } else {
-                        $left[$name] = true;
-                    }
+            if ($this->lookupFailed) {
+                $failed[] = $name;
 
+                if (!isset($late[$name]) || $working === false || !$this->isAnswering($working)) {
                     continue;
                 }
+            }
 
-                if (!isset($answers[$name])) {
-                    $answers[$name] = array('addresses' => $this->resolveAddresses($name), 'time' => $now, 'failed' => $this->lookupFailed,
-                        /* A resolver answers localhost without a name server. */
-                        'server' => $this->dnsAnswered && !preg_match('/(^|\.)localhost(\.localdomain)?$/D', $name));
+            /* A resolver answers localhost without a name server. */
+            $server = $this->dnsAnswered && !in_array($name, $failed, true) && !preg_match('/(^|\.)localhost(\.localdomain)?$/D', $name);
 
-                    $found = $found || $answers[$name]['server'];
-                }
+            $working        = $server ? $name : $working;
+            $results[$name] = array('addresses' => $addresses, 'time' => $now, 'server' => $server, 'dead' => in_array($name, $failed, true));
+        }
 
-                if ($answers[$name]['failed']) {
-                    $asked[] = $unanswered;
-                }
+        /* The names that were not asked this time are the first of them next time. */
+        $late = array_filter(array_map('strval', array_keys($late)), fn ($name) => !in_array($name, $failed, true) &&
+            (isset($results[$name]) ? $results[$name]['dead'] : isset($queue[$name])));
 
-                $addresses = $answers[$name]['addresses'];
+        $map = array(
+            'version'       => 2,
+            'key'           => (string) $cache_id,
+            'hosts'         => array(),
+            'names'         => array(),
+            'lookup_failed' => false,
+            'unanswered'    => array(),
+            'late'          => array_merge($late, $failed),
+            'left'          => array_map('strval', array_keys(array_diff_key($queue, $results))),
+            'answers'       => $this->isTimeOver() ? $results : array(),
+        );
+
+        $map['lookup_failed'] = count($map['left']) > 0;
+
+        foreach ($devices as $device) {
+            $name      = $this->normalizeName($device['hostname']);
+            $addresses = $name === '' ? $this->resolveAddresses($device['hostname']) : ($results[$name]['addresses'] ?? array());
+
+            if ($name !== '') {
+                $this->addDevice($map['names'], $name, $device['id']);
+            }
+
+            if ($results[$name]['dead'] ?? false) {
+                $map['unanswered'][] = array($name, $this->normalizeName($device['description'] ?? ''));
             }
 
             foreach ($addresses as $address) {
-                $this->addDevice($hosts, $address, $device['id']);
+                $this->addDevice($map['hosts'], $address, $device['id']);
             }
         }
 
-        /* The names of the Nagios hosts have their own time. */
-        $this->lookupTime      = 0.0;
-        $this->lookupTimeTotal = 0.0;
+        return $map;
+    }
 
-        /* Names that were not asked this time are the first of their kind next time. */
-        $unanswered = array_merge($skipped, $asked);
+    /**
+     * Whether the name server that answered for a name still answers. It is
+     * asked for a new name below that one, which no resolver has in its cache.
+     *
+     * @param  string $name
+     * @return bool
+     */
+    private function isAnswering($name) {
+        $start = call_user_func($this->clock, true);
 
-        return array(
-            'version'       => 2,
-            'key'           => (string) $cache_id,
-            'hosts'         => $hosts,
-            'names'         => $names,
-            'lookup_failed' => count($left) > 0 || (count($unanswered) > 0 && !$found),
-            'unanswered'    => $unanswered,
-            'left'          => count($left),
-            'answers'       => count($left) ? array_filter($answers, fn ($answer) => !$answer['failed']) : array(),
-        );
+        $this->dnsRecords('npc-' . bin2hex(random_bytes(4)) . '.' . $name);
+
+        $this->lookupTime += call_user_func($this->clock, true) - $start;
+
+        return $this->dnsAnswered;
     }
 
     /**
@@ -472,7 +517,7 @@ class NpcSyncController extends Controller {
      * @return bool
      */
     private function isTimeOver() {
-        return $this->lookupTime >= self::LOOKUP_SECONDS || $this->lookupTimeTotal >= self::LOOKUP_SECONDS_TOTAL;
+        return $this->lookupTime >= self::LOOKUP_SECONDS;
     }
 
     /**
@@ -619,15 +664,7 @@ class NpcSyncController extends Controller {
 
         $this->lookupFailed = $this->lookupFailed && !count($found);
 
-        $seconds = call_user_func($this->clock, true) - $start;
-
-        $this->lookupTimeTotal += $seconds;
-
-        /* Fast answers have the longer limit, so an installation with many devices is not cut short. */
-
-        if ($seconds >= 1) {
-            $this->lookupTime += $seconds;
-        }
+        $this->lookupTime += call_user_func($this->clock, true) - $start;
 
         return($found);
     }

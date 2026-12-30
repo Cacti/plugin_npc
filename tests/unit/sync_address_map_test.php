@@ -346,20 +346,20 @@ it('still finds a device by its address while names can not be looked up', funct
 	expect($found)->toBe('3');
 });
 
-it('does not take a host for absent while names can not be looked up', function (string $address) {
+it('does not take a host for absent while names can not be looked up', function (string $address, int $expected) {
 	npc_address_devices();
 
 	[$found] = npc_address_cache_run(npc_address_outage_controller(), $address, 'k1');
 
-	expect($found)->toBe(NpcSyncController::LOOKUP_FAILED);
-})->with(array('an address' => array('192.0.2.10'), 'another name' => array('new.example')));
+	expect($found)->toBe($expected);
+})->with(array('an address' => array('192.0.2.10', 0), 'another name' => array('new.example', -1)));
 
 it('leaves out a Nagios host whose own name can not be looked up', function () {
 	$GLOBALS['__test_db_results']['db_fetch_assoc']['FROM host'] = array(array('id' => '3', 'hostname' => '198.51.100.7'));
 
 	[$found] = npc_address_cache_run(npc_address_outage_controller(), 'new.example', 'k1');
 
-	expect($found)->toBe(NpcSyncController::LOOKUP_FAILED);
+	expect($found)->toBe(NpcSyncController::NAME_FAILED);
 });
 
 /** Devices of which web1.example gets no answer from the name server. */
@@ -374,6 +374,13 @@ function npc_address_partial_controller() {
 	$controller->dnsLookup = fn ($name) => $name === 'web1.example' ? false : ($name === 'db1.example' ? npc_address_records(array('192.0.2.30')) : array());
 
 	return $controller;
+}
+
+/** Search with that controller after an import in which web1.example got no answer. */
+function npc_address_partial_run($controller, $address, $host_name) {
+	$last = NpcSyncController::ADDRESS_CACHE_GUARD . json_encode(array('version' => 2, 'key' => 'k0', 'hosts' => array(), 'late' => array('web1.example')));
+
+	return npc_address_cache_run($controller, $address, 'k1', fn ($file) => file_put_contents($file, $last), $host_name);
 }
 
 it('takes an outage for an outage when only the hosts file answers', function (string $local) {
@@ -405,7 +412,7 @@ it('does not take an answer for localhost for a working name server', function (
 it('reports an absent host when the devices without an answer have other names', function (string $address, string $host_name) {
 	$controller = npc_address_partial_controller();
 
-	[$found] = npc_address_cache_run($controller, $address, 'k1', null, $host_name);
+	[$found] = npc_address_partial_run($controller, $address, $host_name);
 
 	expect($found)->toBeNull();
 	expect($controller->unanswered)->toBe(array(array('web1.example', 'shop-server')));
@@ -417,7 +424,7 @@ it('reports an absent host when the devices without an answer have other names',
 ));
 
 it('leaves out a host named like a device that got no answer', function (string $address, string $host_name) {
-	[$found] = npc_address_cache_run(npc_address_partial_controller(), $address, 'k1', null, $host_name);
+	[$found] = npc_address_partial_run(npc_address_partial_controller(), $address, $host_name);
 
 	expect($found)->toBe(NpcSyncController::LOOKUP_FAILED);
 })->with(array(
@@ -444,6 +451,10 @@ it('stops asking after a fixed time and leaves out the hosts without a match', f
 	$controller            = npc_address_controller();
 	$controller->clock     = function () use (&$now) { return $now; };
 	$controller->dnsLookup = function ($name) use (&$now, $seconds) {
+		if (strpos($name, 'npc-') === 0) {
+			return array();
+		}
+
 		$GLOBALS['npc_address_lookups']['dns']++;
 		$now += $seconds;
 
@@ -460,27 +471,42 @@ it('stops asking after a fixed time and leaves out the hosts without a match', f
 	expect($known)->toBe('99');
 })->with(array(
 	'slow answers' => array(20.0, 2, 0),
-	'just enough'  => array(5.0, 6, null),
+	'no answers'   => array(5.0, 6, 0),
+	'at the limit' => array(7.5, 4, 0),
 	'fast answers' => array(0.9, 6, null),
 ));
 
 /**
  * One import after another with the same cache file. Each name costs its
- * seconds; a name with null instead of addresses gets no answer.
+ * seconds; a name with null instead of addresses gets no answer. A question
+ * for a made-up name below another one is not in the list of names asked.
  *
- * @param array $names   name => array(seconds, addresses or null)
- * @param array $import  list of array(address, host name) to search in one import
- * @param float $now     the time the import starts at
+ * @param array         $names   name => array(seconds, addresses or null)
+ * @param array         $import  list of array(address, host name) to search in one import
+ * @param float         $now     the time the import starts at
+ * @param callable|null $outage  tells for a time whether the name server is off
  *
- * @return array  the results, the names asked, the controller
+ * @return array  the results, the names asked, the controller, the seconds it took
  */
-function npc_address_import(string $base, array $names, array $import, float $now = 1000.0) {
+function npc_address_import(string $base, array $names, array $import, float $now = 1000.0, $outage = null) {
 	$asked                 = array();
+	$start                 = $now;
 	$controller            = npc_address_controller();
 	$controller->clock     = function () use (&$now) { return $now; };
-	$controller->dnsLookup = function ($name) use (&$now, &$asked, $names) {
-		$asked[] = $name;
-		$now    += $names[$name][0] ?? 0;
+	$controller->dnsLookup = function ($name) use (&$now, &$asked, $names, $outage) {
+		$known = strpos($name, 'npc-') !== 0;
+
+		if ($known) {
+			$asked[] = $name;
+		}
+
+		if ($outage !== null && $outage($now)) {
+			$now += 20.0;
+
+			return false;
+		}
+
+		$now += $names[$name][0] ?? 0;
 
 		if (!isset($names[$name])) {
 			return array();
@@ -499,7 +525,7 @@ function npc_address_import(string $base, array $names, array $import, float $no
 		$GLOBALS['config']['base_path'] = $restore;
 	}
 
-	return array($found, $asked, $controller);
+	return array($found, $asked, $controller, $now - $start);
 }
 
 /** An empty cache directory and one device for each name. */
@@ -512,81 +538,155 @@ function npc_address_site(array $names) {
 	return $base;
 }
 
-it('imports new hosts with the second import when a few device names never get an answer', function (int $dead) {
-	$names = array();
-	foreach (range(1, $dead) as $i) {
-		$names["dead$i.example"] = array(20.0, null);
-	}
-	$names['web1.example'] = array(0.01, array('192.0.2.1'));
-
+it('imports new hosts with a later import when device names never get an answer', function (array $names, int $imports) {
 	$base   = npc_address_site(array_keys($names));
-	$import = array(array('192.0.2.99', 'new'), array('192.0.2.1', 'web'), array('new2.example', 'new2'), array('192.0.2.98', 'dead1'));
+	$web    = (string) (array_search('web1.example', array_keys($names)) + 1);
+	$import = array(array('192.0.2.99', 'new'), array('192.0.2.1', 'web'), array('192.0.2.98', 'dead1'));
 
-	[$found, $asked, $controller] = npc_address_import($base, $names, $import);
-	expect($found)->toBe(array(0, 0, 0, 0));
-	expect($asked)->toBe(array('dead1.example', 'dead2.example', 'new2.example'));
-	expect($controller->namesLeft)->toBe($dead - 1);
+	foreach (range(1, $imports) as $i) {
+		[$found, , $controller, $seconds] = npc_address_import($base, $names, $import);
 
-	[$found, $asked, $controller] = npc_address_import($base, $names, $import);
-	expect($found)->toBe(array(null, (string) ($dead + 1), null, 0));
-	expect($controller->namesLeft)->toBe(0);
-	expect($controller->unanswered)->toHaveCount($dead);
-
-	/* A third import finds the same, with the dead names last. */
-	[$found, $asked] = npc_address_import($base, $names, $import);
-	expect($found)->toBe(array(null, (string) ($dead + 1), null, 0));
-	expect($asked[0])->toBe('web1.example');
-})->with(array(2, 3));
-
-it('asks each name without an answer again in turn', function () {
-	$names = array('web1.example' => array(0.01, array('192.0.2.1')));
-	foreach (range(1, 4) as $i) {
-		$names["dead$i.example"] = array(20.0, null);
+		expect($found[0])->toBe($i < $imports ? 0 : null);
+		expect($found[2])->toBe(0);
+		expect($seconds)->toBeLessThan(60.0);
 	}
-	$base = npc_address_site(array_keys($names));
-	$new  = array(array('192.0.2.99', 'new'));
 
-	npc_address_import($base, $names, $new);
-	npc_address_import($base, $names, $new);
-	[, $third]  = npc_address_import($base, $names, $new);
-	[, $fourth] = npc_address_import($base, $names, $new);
+	expect($found[1])->toBe($web);
+	expect($controller->namesLeft)->toBe(array());
+	expect($controller->unanswered)->toHaveCount(count($names) - 1);
+})->with(function () {
+	$web = array('web1.example' => array(0.01, array('192.0.2.1')));
 
-	$dead = array_merge(array_slice($third, 1), array_slice($fourth, 1));
-	sort($dead);
-	expect($dead)->toBe(array('dead1.example', 'dead2.example', 'dead3.example', 'dead4.example'));
+	foreach (array(1 => array(2, 2), 2 => array(2, 2), 3 => array(3, 3), 4 => array(4, 4)) as $count => $imports) {
+		$dead = array();
+		foreach (range(1, $count) as $i) {
+			$dead["dead$i.example"] = array(20.0, null);
+		}
+
+		yield "$count, after the others" => array($web + $dead, $imports[0]);
+		yield "$count, before the others" => array($dead + $web, $imports[1]);
+	}
+});
+
+it('asks for the names of the Nagios hosts when the device names left no time for them', function () {
+	$names  = array('web1.example' => array(0.01, array('192.0.2.1')), 'dead1.example' => array(20.0, null), 'dead2.example' => array(20.0, null));
+	$base   = npc_address_site(array_keys($names));
+	$import = array(array('new.example', 'new'));
+
+	npc_address_import($base, $names, $import);
+	expect(npc_address_import($base, $names, $import)[0])->toBe(array(NpcSyncController::NAME_SKIPPED));
+
+	[$found, $asked] = npc_address_import($base, $names, $import);
+	expect($found)->toBe(array(null));
+	expect($asked)->toBe(array('new.example'));
+});
+
+it('tells a name without an answer from a name that was not looked up', function () {
+	$names = array('a.example' => array(20.0, null), 'b.example' => array(20.0, null), 'web1.example' => array(0.01, array('192.0.2.1')));
+	$base  = npc_address_site(array('web1.example'));
+
+	[$found, $asked] = npc_address_import($base, $names, array(array('a.example', 'a'), array('b.example', 'b'), array('c.example', 'c'), array('192.0.2.1', 'd'), array('192.0.2.99', 'e')));
+
+	expect($found)->toBe(array(NpcSyncController::NAME_FAILED, NpcSyncController::NAME_FAILED, NpcSyncController::NAME_SKIPPED, '1', null));
+	expect($asked)->toBe(array('web1.example', 'a.example', 'b.example'));
+});
+
+/** Dead and healthy devices; a host with a healthy address and another name. */
+function npc_address_outage_site(array $order) {
+	$names = array('old1.example' => array(20.0, null), 'old2.example' => array(20.0, null), 'web1.example' => array(0.01, array('192.0.2.10')),
+		'web2.example' => array(0.01, array('192.0.2.11')), 'web3.example' => array(0.01, array('192.0.2.12')));
+
+	$names = array_merge(array_flip($order), $names);
+
+	return array(npc_address_site($order), $names, array_map(fn ($i) => array("192.0.2.1$i", "shop$i"), range(0, 2)));
+}
+
+$npc_orders = array(
+	'dead names first'   => array(array('old1.example', 'old2.example', 'web1.example', 'web2.example', 'web3.example')),
+	'dead names last'    => array(array('web1.example', 'web2.example', 'web3.example', 'old1.example', 'old2.example')),
+	'dead names between' => array(array('web1.example', 'old1.example', 'web2.example', 'old2.example', 'web3.example')),
+);
+
+/** Imports until every device is found; no import may take one for absent. */
+function npc_address_expect_no_duplicate(array $site, array $outages) {
+	[$base, $names, $import] = $site;
+
+	foreach (array_pad($outages, count($outages) + 5, null) as $i => $outage) {
+		[$found] = npc_address_import($base, $names, $import, 1000.0 + 100 * $i, $outage);
+
+		expect($found)->not->toContain(null);
+	}
+
+	expect($found)->each->toBeString();
+	expect(npc_address_import($base, $names, array(array('192.0.2.99', 'new')), 1000.0 + 100 * ($i + 1))[0])->toBe(array(null));
+}
+
+it('adds no second device after an outage', function (array $order) {
+	npc_address_expect_no_duplicate(npc_address_outage_site($order), array(fn () => true));
+	npc_address_expect_no_duplicate(npc_address_outage_site($order), array(fn () => true, fn () => true, fn () => true));
+})->with($npc_orders);
+
+it('adds no second device when an outage follows on dead names', function (array $order) {
+	npc_address_expect_no_duplicate(npc_address_outage_site($order), array(null, fn () => true));
+	npc_address_expect_no_duplicate(npc_address_outage_site($order), array(null, null, null, fn () => true));
+})->with($npc_orders);
+
+it('adds no second device when the name server fails during an import', function (array $order) {
+	foreach (array(0.005, 0.015, 0.025, 19.0, 20.0, 20.015) as $from) {
+		foreach (array(0.0, 10.0, 25.0, 1000.0) as $length) {
+			npc_address_expect_no_duplicate(npc_address_outage_site($order), array(fn ($now) => $now >= 1000.0 + $from && $now <= 1000.0 + $from + $length));
+		}
+	}
+})->with($npc_orders);
+
+it('adds no second device when the name server fails in two imports', function (array $order) {
+	foreach (array(0.005, 0.015, 0.025, 20.015) as $from) {
+		npc_address_expect_no_duplicate(npc_address_outage_site($order), array(fn () => true, fn ($now) => $now >= 1100.0 + $from));
+		npc_address_expect_no_duplicate(npc_address_outage_site($order), array(fn ($now) => $now >= 1000.0 + $from, fn ($now) => $now >= 1100.0 + $from));
+	}
+})->with($npc_orders);
+
+it('counts the time of the question whether the name server still answers', function () {
+	[$base, $names, $import] = npc_address_outage_site(array('web1.example', 'old1.example', 'old2.example'));
+
+	npc_address_import($base, $names, $import);
+	[$found, $asked, $controller, $seconds] = npc_address_import($base, $names, $import, 5000.0, fn ($now) => $now > 5020.0);
+
+	expect($found[1])->toBe(NpcSyncController::LOOKUP_FAILED);
+	expect($asked)->toBe(array('web1.example', 'old1.example'));
+	expect($controller->namesLeft)->toBe(array('old1.example', 'old2.example'));
+	expect($seconds)->toBeLessThan(41.0);
 });
 
 it('limits the whole time and goes on with the names that are left', function () {
 	$names = array();
-	foreach (range(1, 300) as $i) {
-		$names["h$i.example"] = array(0.9, array('192.0.2.' . ($i % 250)));
+	foreach (range(1, 80) as $i) {
+		$names["h$i.example"] = array(0.9, array("192.0.2.$i"));
 	}
-	$names['h300.example'] = array(0.9, array('198.51.100.1'));
 
 	$base   = npc_address_site(array_keys($names));
-	$import = array(array('203.0.113.1', 'new'), array('198.51.100.1', 'last'));
+	$import = array(array('203.0.113.1', 'new'), array('192.0.2.80', 'last'));
 
 	[$found, $asked, $controller] = npc_address_import($base, $names, $import);
 	expect($found)->toBe(array(0, 0));
-	expect(count($asked))->toBe(134);
-	expect($controller->namesLeft)->toBe(166);
+	expect(count($asked))->toBe(34);
+	expect($controller->namesLeft)->toHaveCount(46);
 
-	/* One name is asked again to see whether the name server answers. */
 	[$found, $asked, $controller] = npc_address_import($base, $names, $import, 1200.0);
 	expect($found)->toBe(array(0, 0));
-	expect(array_slice($asked, 0, 2))->toBe(array('h1.example', 'h135.example'));
-	expect($controller->namesLeft)->toBe(33);
+	expect($asked[0])->toBe('h35.example');
+	expect($controller->namesLeft)->toHaveCount(12);
 
 	[$found, , $controller] = npc_address_import($base, $names, $import, 1400.0);
-	expect($found)->toBe(array(null, '300'));
-	expect($controller->namesLeft)->toBe(0);
+	expect($found)->toBe(array(null, '80'));
+	expect($controller->namesLeft)->toBe(array());
 
-	/* A finished import keeps no answers. */
+	/* An import that finished in time keeps no answers. */
 	[, $asked] = npc_address_import($base, $names, $import, 1600.0);
-	expect(count($asked))->toBe(134);
+	expect(count($asked))->toBe(34);
 });
 
-it('asks again for answers of an import more than an hour ago', function () {
+it('asks again for results of more than an hour ago', function () {
 	$names = array('web1.example' => array(0.01, array('192.0.2.1')), 'web2.example' => array(0.01, array('192.0.2.2')),
 		'dead1.example' => array(20.0, null), 'dead2.example' => array(20.0, null), 'web3.example' => array(0.01, array('192.0.2.3')));
 	$base  = npc_address_site(array_keys($names));
@@ -596,24 +696,12 @@ it('asks again for answers of an import more than an hour ago', function () {
 	$cache = file_get_contents(npc_test_cache_file($base));
 
 	[, $asked] = npc_address_import($base, $names, $new, 2000.0);
-	expect($asked)->not->toContain('web2.example');
+	expect($asked)->toBe(array('web3.example', 'dead1.example', 'dead2.example'));
 
+	/* The names without an answer come last then. */
 	file_put_contents(npc_test_cache_file($base), $cache);
 	[, $asked] = npc_address_import($base, $names, $new, 4700.0);
-	expect($asked)->toContain('web2.example');
-});
-
-it('does not take the answers of the last import for a working name server', function () {
-	$names = array('web1.example' => array(0.01, array('192.0.2.1')), 'dead1.example' => array(20.0, null),
-		'dead2.example' => array(20.0, null), 'web2.example' => array(0.01, array('192.0.2.2')));
-	$base  = npc_address_site(array_keys($names));
-
-	npc_address_import($base, $names, array(array('192.0.2.2', 'new')));
-
-	$outage  = array_map(fn () => array(1.0, null), $names);
-	[$found] = npc_address_import($base, $outage, array(array('192.0.2.2', 'new')));
-
-	expect($found)->toBe(array(0));
+	expect($asked)->toBe(array('web1.example', 'web2.example', 'web3.example', 'dead1.example', 'dead2.example'));
 });
 
 it('asks for a name that two devices have only once', function () {
@@ -629,7 +717,7 @@ it('compares the domains when a device got no answer', function (string $descrip
 	$controller = npc_address_partial_controller();
 	$GLOBALS['__test_db_results']['db_fetch_assoc']['FROM host'][0]['description'] = $description;
 
-	[$found] = npc_address_cache_run($controller, $address, 'k1', null, $host_name);
+	[$found] = npc_address_partial_run($controller, $address, $host_name);
 
 	expect($found)->toBe($expected);
 })->with(array(
@@ -642,7 +730,7 @@ it('compares the domains when a device got no answer', function (string $descrip
 ));
 
 it('keeps the names without an answer in the address cache', function () {
-	[, $base] = npc_address_cache_run(npc_address_partial_controller(), '192.0.2.99', 'k1');
+	[, $base] = npc_address_partial_run(npc_address_partial_controller(), '192.0.2.99', '');
 	$cache    = file_get_contents(npc_test_cache_file($base));
 
 	$GLOBALS['__test_db_results'] = array();
@@ -664,14 +752,4 @@ it('keeps the failed lookup in the address cache', function () {
 	[$found]                      = npc_address_cache_run($controller, '192.0.2.10', 'k1', fn ($file) => file_put_contents($file, $cache));
 
 	expect($found)->toBe(NpcSyncController::LOOKUP_FAILED);
-});
-
-it('gives the names of the Nagios hosts their own time', function () {
-	$names = array('a.example' => array(20.0, null), 'b.example' => array(20.0, null), 'web1.example' => array(0.01, array('192.0.2.1')));
-	$base  = npc_address_site(array('web1.example'));
-
-	[$found, $asked] = npc_address_import($base, $names, array(array('a.example', 'a'), array('b.example', 'b'), array('c.example', 'c'), array('192.0.2.1', 'd'), array('192.0.2.99', 'e')));
-
-	expect($found)->toBe(array(0, 0, 0, '1', null));
-	expect($asked)->toBe(array('web1.example', 'a.example', 'b.example'));
 });

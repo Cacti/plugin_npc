@@ -168,6 +168,8 @@ it('names the plan for each result of the device search', function ($match, stri
 	expect((new NpcImportController())->plan($match, array('5' => 'core')))->toBe($plan);
 })->with(array(
 	'lookup failed' => array(0, 'Left out: a name lookup failed, so the address cannot be compared with the Cacti devices'),
+	'own name'      => array(-1, 'Left out: The name of this host got no answer. Leave the host out of the next import if it holds back others'),
+	'not looked up' => array(-2, 'Left out: The time for lookups was over before the name of this host. Import it again without the hosts whose own names got no answer'),
 	'ambiguous'     => array(false, 'Left out: the address matches more than one Cacti device'),
 	'known'         => array('5', 'Mapped to the existing device core'),
 	'unnamed'       => array('6', 'Mapped to the existing device 6'),
@@ -197,7 +199,7 @@ function npc_import_page_with_search() {
 				function checkHostExists($ip, $cache_id, $host_name = '') {
 					$this->seen[]     = array($ip, $host_name);
 					$this->unanswered = array(array('dead<1>.example', ''));
-					$this->namesLeft  = 7;
+					$this->namesLeft  = array('new<1>.example', 'new2.example');
 
 					return self::LOOKUP_FAILED;
 				}
@@ -213,9 +215,9 @@ it('shows on the page which names got no answer and how many are left', function
 
 	expect($import->search->seen)->toBe(array(array('192.0.2.21', 'db1')));
 	expect($html)->toContain('before you continue: dead&lt;1&gt;.example</p>');
-	expect($html)->toContain('<p>Device names not looked up yet: 7. The time for lookups was over, so hosts without a match are left out. Start the import again to go on with these names.</p>');
+	expect($html)->toContain('<p>Cacti device names without a result: 2 (new&lt;1&gt;.example, new2.example). The time for lookups was over or the name server did not answer, so hosts without a match are left out. Start the import again to go on with these names.</p>');
 });
 
 it('shows no notice when every name was looked up', function () {
-	expect((new NpcImportController())->leftNotice(0))->toBe('');
+	expect((new NpcImportController())->leftNotice(array()))->toBe('');
 });
