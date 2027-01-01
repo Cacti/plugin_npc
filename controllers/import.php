@@ -126,7 +126,7 @@ class NpcImportController extends Controller {
 
 		/* A new key builds the address map once for this import; save reuses it. */
 		$cache_id = bin2hex(random_bytes(8));
-		$sync     = new NpcSyncController();
+		$sync     = $this->deviceSearch();
 		$names    = $this->deviceNames();
 
 		$html = $this->boxStart(__('Import Nagios Hosts', 'npc')) . '</table>' .
@@ -142,17 +142,15 @@ class NpcImportController extends Controller {
 			'<th>' . __esc('Host', 'npc') . '</th><th>' . __esc('Address', 'npc') . '</th><th>' . __esc('Import', 'npc') . '</th>' .
 			'</tr></thead><tbody>';
 
-		$i = 0;
+		$i       = 0;
+		$planned = array();
 
 		foreach ($hosts as $host) {
-			$match = $sync->checkHostExists($host['address'], $cache_id);
+			$match = $sync->checkHostExists($host['address'], $cache_id, $host['host_name']);
+			$plan  = $this->plan($match, $names);
 
-			if ($match === false) {
-				$plan = __('Left out: the address matches more than one Cacti device', 'npc');
-			} elseif ($match !== null) {
-				$plan = __('Mapped to the existing device %s', ($names[$match] ?? $match), 'npc');
-			} else {
-				$plan = __('A new device is added', 'npc');
+			if (!in_array($match, array(false, NpcSyncController::LOOKUP_FAILED, NpcSyncController::NAME_FAILED, NpcSyncController::NAME_SKIPPED), true)) {
+				$planned[$host['host_object_id']] = $match;
 			}
 
 			$html .= "<tr class='tableRow " . ($i++ % 2 ? 'even' : 'odd') . "'>" .
@@ -161,7 +159,10 @@ class NpcImportController extends Controller {
 				'<td>' . html_escape($plan) . '</td></tr>';
 		}
 
-		$html .= '</tbody></table>' .
+		/* save() imports only these hosts, each with the device shown. Several pages can be open at a time. */
+		$_SESSION['npc_import'] = array_slice($_SESSION['npc_import'] ?? array(), -4, null, true) + array($cache_id => $planned);
+
+		$html .= '</tbody></table>' . $this->unansweredNotice($sync->unanswered) . $this->leftNotice($sync->namesLeft) . $this->cacheNotice($sync->cacheUnwritable) .
 			"<table class='cactiTable'><tr><td class='saveRow'>" .
 			"<a class='ui-button ui-corner-all ui-widget' href='" . self::PAGE . "'>" . __esc('Cancel', 'npc') . '</a> ' .
 			"<input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Continue', 'npc') . "'>" .
@@ -171,10 +172,90 @@ class NpcImportController extends Controller {
 	}
 
 	/**
+	 * unansweredNotice
+	 *
+	 * Names the devices the import could not compare by address, ten at most.
+	 *
+	 * @param  array $devices  NpcSyncController::$unanswered
+	 * @return string  a paragraph, empty without such devices
+	 */
+	function unansweredNotice($devices) {
+		if (!cacti_sizeof($devices)) {
+			return '';
+		}
+
+		return '<p>' . html_escape(__('The names of these Cacti devices could not be looked up. Check that they are not in the list above before you continue: %s', $this->firstNames(array_column($devices, 0)), 'npc')) . '</p>';
+	}
+
+	/**
+	 * leftNotice
+	 *
+	 * Tells which device names the next import still has to look up.
+	 *
+	 * @param  array $names  NpcSyncController::$namesLeft
+	 * @return string  a paragraph, empty without such names
+	 */
+	function leftNotice($names) {
+		if (!cacti_sizeof($names)) {
+			return '';
+		}
+
+		return '<p>' . html_escape(__('Cacti device names without a result: %d (%s). The time for lookups was over or the name server did not answer, so hosts without a match are left out. Start the import again to go on with these names.', cacti_sizeof($names), $this->firstNames($names), 'npc')) . '</p>';
+	}
+
+	/** Tells that the address cache cannot be written; empty when it can. */
+	private function cacheNotice($unwritable) {
+		return $unwritable ? '<p>' . __esc('The address cache cannot be written, so the next import cannot go on from this one. While a device name gets no answer, no new host is added. Check the permissions of the Cacti cache directory; the Cacti log names it.', 'npc') . '</p>' : '';
+	}
+
+	/** The first ten names of a list as text. */
+	private function firstNames($names) {
+		return implode(', ', array_slice($names, 0, 10)) . (cacti_sizeof($names) > 10 ? ', ...' : '');
+	}
+
+	/**
+	 * The search for the device of a host, so a test can replace it.
+	 *
+	 * @return NpcSyncController
+	 */
+	protected function deviceSearch() {
+		return new NpcSyncController();
+	}
+
+	/**
+	 * plan
+	 *
+	 * What the import will do with a host.
+	 *
+	 * @param  int|string|false|null $match  the result of checkHostExists()
+	 * @param  array                 $names  device descriptions by id
+	 * @return string
+	 */
+	function plan($match, $names) {
+		if ($match === NpcSyncController::LOOKUP_FAILED) {
+			return __('Left out: a name lookup failed, so the address cannot be compared with the Cacti devices', 'npc');
+		}
+
+		if ($match === NpcSyncController::NAME_FAILED || $match === NpcSyncController::NAME_SKIPPED) {
+			return __('Left out: %s', $this->deviceSearch()->nameMessage($match), 'npc');
+		}
+
+		if ($match === false) {
+			return __('Left out: the address matches more than one Cacti device', 'npc');
+		}
+
+		if ($match !== null) {
+			return __('Mapped to the existing device %s', ($names[$match] ?? $match), 'npc');
+		}
+
+		return __('A new device is added', 'npc');
+	}
+
+	/**
 	 * save
 	 *
 	 * Imports the confirmed hosts and returns to the list with one message
-	 * per host.
+	 * per host. A host that the confirmation page left out is not imported.
 	 *
 	 * @return string  empty, the response is the redirect in $location
 	 */
@@ -187,9 +268,7 @@ class NpcImportController extends Controller {
 		$template = $this->requestTemplate();
 		$cache_id = get_nfilter_request_var('cache_id');
 
-		if (!is_string($cache_id) || !preg_match('/^[0-9a-f]{16}$/D', $cache_id)) {
-			$cache_id = bin2hex(random_bytes(8));
-		}
+		$planned  = is_string($cache_id) ? $_SESSION['npc_import'][$cache_id] ?? array() : array();
 
 		$hosts = $template === null ? array() : $this->unmappedHosts($ids);
 
@@ -200,7 +279,7 @@ class NpcImportController extends Controller {
 			return '';
 		}
 
-		$sync   = new NpcSyncController();
+		$sync   = $this->deviceSearch();
 		$failed = false;
 		$lines  = array();
 
@@ -208,9 +287,17 @@ class NpcImportController extends Controller {
 		   raise_message() render the message as HTML, so it is escaped here;
 		   html_escape() does not encode an entity twice on later releases. */
 		foreach ($hosts as $host) {
-			$result = $sync->importHost($host['host_object_id'], $host['host_name'], $host['address'], $template, $cache_id);
+			$name = html_escape($host['host_name']);
+
+			if (!array_key_exists($host['host_object_id'], $planned)) {
+				$failed  = true;
+				$lines[] = $name . ': ' . __esc('Left out, because the confirmation page did not plan to import this host. Start the import again', 'npc');
+
+				continue;
+			}
+
+			$result = $sync->importHost($host['host_object_id'], $host['host_name'], $host['address'], $template, $cache_id, $planned[$host['host_object_id']] === null);
 			$failed = $failed || !$result['mapped'];
-			$name   = html_escape($host['host_name']);
 
 			if ($result['imported']) {
 				$lines[] = __('%s: added as Cacti device %s', $name, (int) $result['id'], 'npc');

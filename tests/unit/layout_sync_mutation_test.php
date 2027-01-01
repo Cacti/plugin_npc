@@ -59,7 +59,7 @@ function npcl_sync($exists) {
 			$this->exists = $exists;
 		}
 
-		function checkHostExists($ip, $cache_id) {
+		function checkHostExists($ip, $cache_id, $host_name = '') {
 			return $this->exists;
 		}
 	};

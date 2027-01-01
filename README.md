@@ -92,11 +92,26 @@ is shown to users who hold the Devices realm as well as the NPC realm.
    the host is mapped to the existing device with the same address, or the
    host is left out because its address matches more than one device. IPv4 and
    IPv6 addresses are compared in their canonical form, and the addresses of
-   Cacti devices that are host names are looked up.
+   Cacti devices that are host names are looked up. Host names are also
+   compared as text. A new device is added only when the import could check
+   the name of each Cacti device. Lookups stop after about 30 seconds. The page
+   lists the names that are left, and hosts without a match are left out. Start
+   the import again within an hour to go on with these names.
+
+   A device name that gets no answer in two imports, while the name server
+   answers for other names, no longer holds back the import. A host with the
+   name of such a device, with or without its domain, is still left out, and
+   the page lists these devices: check that they are not among the new ones.
+   A host whose own name gets no answer is left out as well. Deselect it when
+   the time was over before the hosts after it.
+
+   Cacti must be able to write to its cache directory. Otherwise an import
+   cannot go on from the last one, and the page and the Cacti log say so.
 
 3. Click Continue to import. New devices take the host name as description,
    the Nagios address as hostname and the SNMP and availability defaults of
-   Cacti. The result of each host is shown as a message.
+   Cacti. The result of each host is shown as a message. A host that the page
+   listed as left out is not imported; start the import again for it.
 
 ## Usage
 

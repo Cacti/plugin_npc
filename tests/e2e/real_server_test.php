@@ -579,7 +579,14 @@ it('shows a Nagios host name with markup as text in the import message', functio
 	$db->prepare('INSERT INTO npc_hosts (instance_id, config_type, host_object_id, alias, address) VALUES (?, ?, ?, ?, ?)')->execute(array(99, 1, 9310, 'e2e markup', '192.0.2.78'));
 	$db->prepare('INSERT INTO npc_hoststatus (instance_id, host_object_id, current_state, has_been_checked) VALUES (?, ?, ?, ?)')->execute(array(99, 9310, 0, 1));
 
-	$save = npc_rs_request('admin', 'POST', array('module' => 'import', 'action' => 'save', 'selected_items' => '9310', 'template_id' => '0'));
+	// only a host that the confirmation page showed is imported
+	$confirm = npc_rs_request('admin', 'POST', array('module' => 'import', 'action' => 'confirm', 'chk_9310' => 'on', 'template_id' => '0'));
+
+	expect($confirm['status'])->toBe(200);
+	expect($confirm['body'])->toContain('<td>&lt;b&gt;e2e markup&lt;b&gt;</td>');
+	expect(preg_match("/name='cache_id' value='([0-9a-f]{16})'/", $confirm['body'], $cache))->toBe(1);
+
+	$save = npc_rs_request('admin', 'POST', array('module' => 'import', 'action' => 'save', 'selected_items' => '9310', 'template_id' => '0', 'cache_id' => $cache[1]));
 
 	expect($save['status'])->toBe(302);
 
