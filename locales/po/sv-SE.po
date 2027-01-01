@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-10 19:44-0500\n"
+"POT-Creation-Date: 2026-12-29 19:12-0800\n"
 "PO-Revision-Date: 2026-12-31 05:03+0000\n"
 "Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
 "Language-Team: Swedish <https://translate.cacti.net/projects/cacti/npc/sv/>\n"
@@ -557,8 +557,18 @@ msgstr "%s måste vara ett heltal mellan 0 och 2147483647."
 
 #: nagioscmd.php
 #, php-format
-msgid "%s contains characters that are not allowed or is too long."
-msgstr "%s innehåller tecken som inte är tillåtna eller är för lång."
+msgid "%s must not be longer than %d characters."
+msgstr ""
+
+#: nagioscmd.php
+#, php-format
+msgid "%s must not contain a line break or another control character."
+msgstr ""
+
+#: nagioscmd.php
+#, php-format
+msgid "%s must not contain a semicolon, which separates the fields of a Nagios command."
+msgstr ""
 
 #: nagioscmd.php
 msgid "The command could not be written to the Nagios command file. The Cacti log has the details."
@@ -752,6 +762,10 @@ msgstr "Loggningsnivå"
 #: setup.php
 msgid "The level of detail you want sent to the Cacti log file. WARNING: Leaving in DEBUG will quickly fill the cacti log."
 msgstr "Detaljeringsnivån för meddelanden till Cacti-loggen. VARNING: Om DEBUG är aktiverat fylls Cacti-loggen snabbt."
+
+#, php-format
+#~ msgid "%s contains characters that are not allowed or is too long."
+#~ msgstr "%s innehåller tecken som inte är tillåtna eller är för lång."
 
 #~ msgid "FATAL: Unable to make NPC Connection"
 #~ msgstr "FATAL: Det går inte att göra NPC-anslutning"
