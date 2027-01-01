@@ -4,7 +4,19 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-10 19:44-0500\nPO-Revision-Date: 2026-12-31 05:03+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/npc/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: developers@cacti.net\n"
+"POT-Creation-Date: 2026-12-10 19:44-0500\n"
+"PO-Revision-Date: 2026-12-31 05:03+0000\n"
+"Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
+"Language-Team: Swedish <https://translate.cacti.net/projects/cacti/npc/sv/>\n"
+"Language: sv-SE\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Weblate 5.11.4\n"
 
 #: controllers/cacti.php
 msgid "You do not have permission to create data input methods."
@@ -84,6 +96,35 @@ msgstr "Klicka på Fortsätt för att importera dessa Nagios-värdar. Nya enhete
 msgid "Import"
 msgstr "Importera"
 
+#: controllers/import.php controllers/layout.php
+msgid "Cancel"
+msgstr "Avbryt"
+
+#: controllers/import.php
+#, php-format
+msgid "The names of these Cacti devices could not be looked up. Check that they are not in the list above before you continue: %s"
+msgstr ""
+
+#: controllers/import.php
+#, php-format
+msgid "Cacti device names without a result: %d (%s). The time for lookups was over or the name server did not answer, so hosts without a match are left out. Start the import again to go on with these names."
+msgstr ""
+
+#: controllers/import.php
+msgid "The address cache cannot be written, so the next import cannot go on from this one. While a device name gets no answer, no new host is added. Check the permissions of the Cacti cache directory; the Cacti log names it."
+msgstr ""
+
+#: controllers/import.php
+#, fuzzy
+#| msgid "Left out: the address matches more than one Cacti device"
+msgid "Left out: a name lookup failed, so the address cannot be compared with the Cacti devices"
+msgstr "Utelämnad. Adressen matchar flera Cacti-enheter."
+
+#: controllers/import.php
+#, php-format
+msgid "Left out: %s"
+msgstr ""
+
 #: controllers/import.php
 msgid "Left out: the address matches more than one Cacti device"
 msgstr "Utelämnad. Adressen matchar flera Cacti-enheter."
@@ -97,9 +138,9 @@ msgstr "Kopplat till befintligt värd %s"
 msgid "A new device is added"
 msgstr "Ett nytt värd har tillagts"
 
-#: controllers/import.php controllers/layout.php
-msgid "Cancel"
-msgstr "Avbryt"
+#: controllers/import.php
+msgid "Left out, because the confirmation page did not plan to import this host. Start the import again"
+msgstr ""
 
 #: controllers/import.php
 #, php-format
@@ -434,9 +475,19 @@ msgid "The address matches more than one Cacti device"
 msgstr "Adressen matchar mer än en Cacti-enhet."
 
 #: controllers/sync.php
+#, fuzzy
+#| msgid "Left out: the address matches more than one Cacti device"
+msgid "A name lookup failed, so the address cannot be compared with the Cacti devices"
+msgstr "Utelämnad. Adressen matchar flera Cacti-enheter."
+
+#: controllers/sync.php
 #, php-format
 msgid "The host already existed in Cacti with device ID: %s"
 msgstr "Värdet existerade redan i Cacti med enhets-ID: %s"
+
+#: controllers/sync.php
+msgid "The device that the confirmation page showed for this host was not found. Start the import again"
+msgstr ""
 
 #: controllers/sync.php
 msgid "Invalid import parameters"
@@ -450,6 +501,14 @@ msgstr "Ett fel uppstod vid importering."
 #, php-format
 msgid "Success - new device-id: (%s)"
 msgstr "Lyckades - ny enhets-ID: (%s)"
+
+#: controllers/sync.php
+msgid "The name of this host got no answer. Leave the host out of the next import if it holds back others"
+msgstr ""
+
+#: controllers/sync.php
+msgid "The time for lookups was over before the name of this host. Import it again without the hosts whose own names got no answer"
+msgstr ""
 
 #: includes/backend.php
 msgid "The Nagios Command File Path must be set under console->Settings->NPC"
