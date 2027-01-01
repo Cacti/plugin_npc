@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-10 19:44-0500\n"
+"POT-Creation-Date: 2026-12-29 19:12-0800\n"
 "PO-Revision-Date: 2026-11-26 18:57+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Croatian <developers@cacti.net>\n"
@@ -589,7 +589,17 @@ msgstr ""
 
 #: nagioscmd.php
 #, php-format
-msgid "%s contains characters that are not allowed or is too long."
+msgid "%s must not be longer than %d characters."
+msgstr ""
+
+#: nagioscmd.php
+#, php-format
+msgid "%s must not contain a line break or another control character."
+msgstr ""
+
+#: nagioscmd.php
+#, php-format
+msgid "%s must not contain a semicolon, which separates the fields of a Nagios command."
 msgstr ""
 
 #: nagioscmd.php
