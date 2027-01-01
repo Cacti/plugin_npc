@@ -97,15 +97,15 @@ if ($listHostgroups) { listHostgroups(); }
 if ($listServices)   { listServices();   }
 
 function getPerfHistory() {
-	global $hostname, $serviceName, $begin, $end;
+	global $hostname, $serviceName, $type, $begin, $end;
 
-	if ($serviceName) {
-		$class = 'NpcServicesController';
-	} else {
-		$class = 'NpcHostsController';
+	if ($type == 'host' || !$serviceName) {
+		fwrite(STDERR, "ERROR: --perf-history works for services only. Give --host=<host name> and --service=<service description>.\n");
+
+		exit(1);
 	}
 
-	$obj = new $class;
+	$obj = new NpcServicesController;
 	$results = $obj->getPerfHistory($hostname, $serviceName, $begin, $end);
 
 	$count = count($results);

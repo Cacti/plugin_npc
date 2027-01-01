@@ -44,12 +44,19 @@ it('inserts the Nagios host mapping field immediately after disabled', function 
 });
 
 it('validates and defaults the npc_host_object_id on device save', function () {
+	/* the device form with no Nagios host selected */
+	$_POST['npc_host_object_id'] = '0';
 	$save = npc_api_device_save(array('id' => 1));
-	expect($save['npc_host_object_id'])->toBe('');
+	expect((string) $save['npc_host_object_id'])->toBe('0');
 
 	$_POST['npc_host_object_id'] = '42';
 	$save = npc_api_device_save(array('id' => 1));
 	expect($save['npc_host_object_id'])->toBe(42);
+});
+
+it('leaves the host mapping alone when a device is saved without the mapping field', function () {
+	/* cli/change_device.php and other callers of api_device_save() */
+	expect(npc_api_device_save(array('id' => 1, 'description' => 'web1')))->toBe(array('id' => 1, 'description' => 'web1'));
 });
 
 it('prints no meaningful header output', function () {

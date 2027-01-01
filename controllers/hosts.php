@@ -113,7 +113,25 @@ class NpcHostsController extends Controller {
 		return $status;
 	}
 
-	function getPerfData($id) {
+	/**
+	 * The performance data of the newest stored check of a host.
+	 *
+	 * @param int|string|null $id   the host object id
+	 * @param string|null     $host the host name, used when there is no id
+	 *
+	 * @return array one row with the perfdata, or none
+	 */
+	function getPerfData($id, $host = null) {
+		if (!$id && $host) {
+			return db_fetch_assoc_prepared('SELECT hc.perfdata
+				FROM npc_hostchecks hc
+				INNER JOIN npc_objects o ON o.object_id = hc.host_object_id
+				WHERE o.is_active = 1 AND o.objecttype_id = 1 AND o.name1 = ?
+				ORDER BY hc.hostcheck_id DESC
+				LIMIT 1',
+				array($host));
+		}
+
 		return db_fetch_assoc_prepared('SELECT perfdata
 			FROM npc_hostchecks
 			WHERE host_object_id = ?

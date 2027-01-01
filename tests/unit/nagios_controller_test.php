@@ -82,15 +82,71 @@ it('rejects an unknown command and one with a missing parameter without touching
 	'boolean out of range' => array(array('command' => 'ADD_HOST_COMMENT', 'host_name' => 'web1', 'persistent' => '5', 'author' => 'a', 'comment' => 'c'), 'must be equal to 1 or 0'),
 ));
 
-it('turns line breaks in a comment into markup and drops semicolons', function () {
+it('writes a comment unchanged and refuses one with a line break', function () {
 	$file = sys_get_temp_dir() . '/npc-cmd-' . uniqid();
 	file_put_contents($file, '');
 	$GLOBALS['__test_config'] = array('npc_nagios_commands' => '1', 'npc_nagios_cmd_path' => $file);
 
-	(new NpcNagiosController())->command(array('command' => 'ADD_HOST_COMMENT', 'host_name' => 'web1', 'persistent' => 'true', 'author' => 'ann', 'comment' => "one\ntwo;three&nbsp;four"));
+	$params = array('command' => 'ADD_HOST_COMMENT', 'host_name' => 'web1', 'persistent' => 'true', 'author' => 'ann', 'comment' => 'one; two&nbsp;three');
 
-	expect(preg_replace('/^\[\d+\] /', '', trim(file_get_contents($file))))->toBe('ADD_HOST_COMMENT;web1;1;ann;one<br />two three four');
+	expect(json_decode((new NpcNagiosController())->command($params), true))->toBe(array('success' => true));
+	expect(preg_replace('/^\[\d+\] /', '', file_get_contents($file)))->toBe("ADD_HOST_COMMENT;web1;1;ann;one; two&nbsp;three\n");
+
+	file_put_contents($file, '');
+	$params['comment'] = "one\ntwo";
+
+	expect(json_decode((new NpcNagiosController())->command($params), true))->toBe(array('success' => false, 'msg' => 'comment must not contain a line break or another control character.'));
+	expect(file_get_contents($file))->toBe('');
 });
+
+/**
+ * A command file that disappears after a number of commands, as when Nagios
+ * stops between two of them.
+ */
+class NpcVanishingCommandFile {
+	public static array $written = array();
+	public static int $accepts   = 0;
+	public $context;
+
+	public function url_stat(string $path, int $flags) {
+		return array('mode' => 0100666, 'size' => 0);
+	}
+
+	public function stream_open(string $path, string $mode, int $options, ?string &$opened): bool {
+		return count(self::$written) < self::$accepts;
+	}
+
+	public function stream_write(string $data): int {
+		self::$written[] = preg_replace('/^\[\d+\] ([A-Z_]+);.*\n$/', '$1', $data);
+
+		return strlen($data);
+	}
+}
+
+it('reports a hostgroup downtime whose second command could not be sent', function (int $accepts, array $expected, array $sent) {
+	NpcVanishingCommandFile::$written = array();
+	NpcVanishingCommandFile::$accepts = $accepts;
+	stream_wrapper_register('npcvanish', NpcVanishingCommandFile::class);
+	set_error_handler(static fn () => true);
+
+	$GLOBALS['__test_config'] = array('npc_nagios_commands' => '1', 'npc_nagios_cmd_path' => 'npcvanish://nagios.cmd');
+
+	try {
+		$out = json_decode((new NpcNagiosController())->command(array(
+			'command' => 'SCHEDULE_HOSTGROUP_SVC_DOWNTIME', 'hostgroup_name' => 'web', 'start_time' => '1767225600', 'end_time' => '1767229200',
+			'fixed' => '1', 'trigger_id' => '0', 'duration' => '3600', 'author' => 'ann', 'comment' => 'Patching', 'hosts' => 'true',
+		)), true);
+	} finally {
+		restore_error_handler();
+		stream_wrapper_unregister('npcvanish');
+	}
+
+	expect($out)->toBe($expected);
+	expect(NpcVanishingCommandFile::$written)->toBe($sent);
+})->with(array(
+	'both sent'     => array(2, array('success' => true), array('SCHEDULE_HOSTGROUP_SVC_DOWNTIME', 'SCHEDULE_HOSTGROUP_HOST_DOWNTIME')),
+	'second failed' => array(1, array('success' => false, 'msg' => 'The command could not be written to the Nagios command file. The Cacti log has the details.'), array('SCHEDULE_HOSTGROUP_SVC_DOWNTIME')),
+));
 
 it('needs the program command realm for a command the screens do not send', function (array $params, bool $sent) {
 	$file = sys_get_temp_dir() . '/npc-cmd-' . uniqid();

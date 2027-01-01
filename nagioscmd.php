@@ -1740,6 +1740,14 @@ class NagiosCmd {
                 $value = '2';
             }
 
+            /* Nagios Core reads the comment of these four commands to the end of
+               the line. In a downtime or custom notification it stops at the
+               next semicolon (base/commands.c, cmd_schedule_downtime()), so the
+               rest would be lost. */
+            if ($param === 'comment' && !in_array($cmd, array('ADD_HOST_COMMENT', 'ADD_SVC_COMMENT', 'ACKNOWLEDGE_HOST_PROBLEM', 'ACKNOWLEDGE_SVC_PROBLEM'), true)) {
+                $value = str_replace(';', ' ', $value);
+            }
+
             $values[$param] = $value;
         }
 
@@ -1764,8 +1772,8 @@ class NagiosCmd {
      *
      * Check one argument against its type. A Nagios command is one line of
      * fields separated by semicolons, so no argument may contain a line break,
-     * another control character or, except for the free text comment, a
-     * semicolon.
+     * another control character or, except for the free text at the end of a
+     * command, a semicolon.
      *
      * @param  string $param The parameter name
      * @param  string $type  boolean, integer or string
@@ -1800,9 +1808,18 @@ class NagiosCmd {
             default:
                 $max = $param === 'comment' ? 1024 : 255;
 
-                if (strlen($value) > $max || preg_match('/[\x00-\x1f\x7f]/', $value)
-                    || ($param !== 'comment' && strpos($value, ';') !== false)) {
-                    $this->message = __('%s contains characters that are not allowed or is too long.', $param, 'npc');
+                if (strlen($value) > $max) {
+                    $this->message = __('%s must not be longer than %d characters.', $param, $max, 'npc');
+                    return(false);
+                }
+
+                if (preg_match('/[\x00-\x1f\x7f]/', $value)) {
+                    $this->message = __('%s must not contain a line break or another control character.', $param, 'npc');
+                    return(false);
+                }
+
+                if ($param !== 'comment' && $param !== 'plugin_output' && strpos($value, ';') !== false) {
+                    $this->message = __('%s must not contain a semicolon, which separates the fields of a Nagios command.', $param, 'npc');
                     return(false);
                 }
 

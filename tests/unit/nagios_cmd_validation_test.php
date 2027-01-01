@@ -63,6 +63,11 @@ it('builds every command from valid arguments, in definition order', function (s
 		$args['sticky'] = '2';
 	}
 
+	// Nagios Core reads the comment to the end of the line only for these
+	if (isset($args['comment']) && !preg_match('/^(ADD_(HOST|SVC)_COMMENT|ACKNOWLEDGE_(HOST|SVC)_PROBLEM)$/', $cmd)) {
+		$args['comment'] = 'Disk  replaced';
+	}
+
 	$expected = $cmd . (count($args) ? ';' . implode(';', array_values($args)) : '');
 
 	expect($nagios->getCommand())->toMatch('/^\[\d+\] ' . preg_quote($expected, '/') . '\n$/');
@@ -106,13 +111,35 @@ it('refuses every command with an invalid value of each argument', function (str
 	}
 })->with(npc_cmd_dataset(true));
 
-it('allows a semicolon only in the comment', function () {
+it('allows a semicolon only in free text at the end of the command', function () {
 	$nagios = new NagiosCmd();
 	$args   = array('host_name' => 'web1;DISABLE_NOTIFICATIONS', 'persistent' => '1', 'author' => 'ann', 'comment' => 'ok');
 
 	expect($nagios->setCommand('ADD_HOST_COMMENT', $args))->toBeFalse();
-	expect($nagios->message)->toBe('host_name contains characters that are not allowed or is too long.');
+	expect($nagios->message)->toBe('host_name must not contain a semicolon, which separates the fields of a Nagios command.');
+
+	/* performance data of a passive check separates its thresholds with semicolons */
+	expect($nagios->setCommand('PROCESS_SERVICE_CHECK_RESULT', array('host_name' => 'web1', 'service_description' => 'Load', 'return_code' => '0', 'plugin_output' => 'OK | load1=0.5;1;2')))->toBeTrue();
+	expect($nagios->getCommand())->toEndWith(" PROCESS_SERVICE_CHECK_RESULT;web1;Load;0;OK | load1=0.5;1;2\n");
 });
+
+it('keeps a semicolon in a comment only where Nagios Core reads the whole line', function (string $cmd, string $comment) {
+	$nagios          = new NagiosCmd();
+	$args            = npc_cmd_valid_args($nagios->getCommands($cmd));
+	$args['comment'] = 'Patch; ticket 123';
+
+	expect($nagios->setCommand($cmd, $args))->toBeTrue();
+	expect($nagios->getCommand())->toEndWith(';web-author;' . $comment . "\n");
+})->with(array(
+	'host comment'             => array('ADD_HOST_COMMENT', 'Patch; ticket 123'),
+	'service comment'          => array('ADD_SVC_COMMENT', 'Patch; ticket 123'),
+	'host acknowledgement'     => array('ACKNOWLEDGE_HOST_PROBLEM', 'Patch; ticket 123'),
+	'service acknowledgement'  => array('ACKNOWLEDGE_SVC_PROBLEM', 'Patch; ticket 123'),
+	'host downtime'            => array('SCHEDULE_HOST_DOWNTIME', 'Patch  ticket 123'),
+	'service downtime'         => array('SCHEDULE_SVC_DOWNTIME', 'Patch  ticket 123'),
+	'hostgroup downtime'       => array('SCHEDULE_HOSTGROUP_SVC_DOWNTIME', 'Patch  ticket 123'),
+	'custom host notification' => array('SEND_CUSTOM_HOST_NOTIFICATION', 'Patch  ticket 123'),
+));
 
 it('accepts the integers and booleans the controller passes', function () {
 	$nagios = new NagiosCmd();

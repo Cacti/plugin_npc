@@ -78,6 +78,21 @@ it('deletes the comments of every service once', function () {
 	expect(json_decode($out, true))->toBe(array('success' => true));
 })->skip(!function_exists('posix_mkfifo'), 'posix extension is not loaded');
 
+it('reads all comments, not one page, for a delete of all comments', function (string $method) {
+	npc_comments_command_pipe();
+	$GLOBALS['__test_db_fetch_log'] = array();
+
+	$comments              = new NpcCommentsController();
+	$comments->limit       = 25;
+	$comments->currentPage = 3;
+	$comments->$method();
+
+	$select = array_values(array_filter($GLOBALS['__test_db_fetch_log'], static fn ($query) => strpos($query['sql'], ' LIMIT ') !== false));
+
+	expect($select)->toHaveCount(1);
+	expect($select[0]['sql'])->toMatch('/ LIMIT 0, ' . PHP_INT_MAX . '\s*$/');
+})->with(array('deleteAllHostComments', 'deleteAllServiceComments'))->skip(!function_exists('posix_mkfifo'), 'posix extension is not loaded');
+
 it('writes nothing when there are no comments', function () {
 	$reader = npc_comments_command_pipe();
 

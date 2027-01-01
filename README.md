@@ -143,6 +143,12 @@ you started:
     and comment.
   * Schedule Check: the time of the check, forced or not.
 
+  A comment is one line of text. Names and comments are sent as they are
+  written, except that a semicolon in a downtime comment becomes a space,
+  because Nagios would drop the text after it. A value the Nagios command
+  format cannot carry, such as a line break, is refused with a message and
+  nothing is sent.
+
   The author of a comment, acknowledgement or downtime is always the Cacti
   user who sends it; the Author field shows it and cannot be changed.
 
@@ -340,8 +346,9 @@ example `php <path_cacti>/plugins/npc/perfdata.php --type=service --id=<service
 object id>`. It prints the numeric performance values of the newest stored
 service check as `label:value` pairs separated by spaces, which is the form a
 Cacti script data input method reads. A service can also be selected with
-`--host=<host name> --service=<service description>`. Host checks (`--type=host`) also use the newest stored check. Unknown values
-such as `load15=U` are omitted from poller output. Quoted labels are supported;
+`--host=<host name> --service=<service description>`. Host checks
+(`--type=host`, with `--id=<host object id>` or `--host=<host name>`) also use
+the newest stored check. Unknown values such as `load15=U` are omitted from poller output. Quoted labels are supported;
 spaces and colons in labels become underscores in both generated fields and
 poller output. Labels that collide after normalization are omitted rather than
 assigning one metric's value to another field.
@@ -358,7 +365,8 @@ Options of `perfdata.php`:
 
 `cli.php` takes the same options and adds `--perfdata` (the default),
 `--perf-history` with `--host`, `--service`, `--begin=<date>` and `--end=<date>`,
-which prints the end time and performance data of the checks in that range.
+for services only, which prints the end time and performance data of the checks
+in that range.
 `--list-services` accepts `--host=<display name>`. The usage text of both
 scripts names `--datasource` and does not list all options; the options above
 are the ones the code reads.

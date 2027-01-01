@@ -393,7 +393,7 @@ it('refuses the command to a user without the command realm', function () {
 	expect(npc_rs_commands())->toBe(array());
 });
 
-it('keeps a hostile host name inside one field of one command', function (string $host) {
+it('refuses a value that would not stay inside one field of one command and sends nothing', function (string $host, string $comment, string $message) {
 	$response = npc_rs_request('commander', 'POST', array(
 		'module'       => 'nagios',
 		'action'       => 'command',
@@ -401,7 +401,28 @@ it('keeps a hostile host name inside one field of one command', function (string
 		'p_host_name'  => $host,
 		'p_persistent' => '0',
 		'p_author'     => 'e2e',
-		'p_comment'    => "first line\nsecond;line",
+		'p_comment'    => $comment,
+	));
+
+	expect(npc_rs_json($response)['success'])->toBeFalse();
+	expect(npc_rs_json($response)['msg'])->toContain($message);
+	expect(npc_rs_commands())->toBe(array());
+})->with(array(
+	'separator and new line in the host' => array("web1;DISABLE_NOTIFICATIONS\nDISABLE_EVENT_HANDLERS", 'checked', 'host_name must not contain a line break'),
+	'carriage return in the host'        => array("web1\rDISABLE_NOTIFICATIONS", 'checked', 'host_name must not contain a line break'),
+	'semicolons only in the host'        => array(';;;', 'checked', 'host_name must not contain a semicolon'),
+	'new line in the comment'            => array('web1', "first line\nsecond line", 'comment must not contain a line break'),
+));
+
+it('sends a name and comment with punctuation unchanged as one command', function () {
+	$response = npc_rs_request('commander', 'POST', array(
+		'module'       => 'nagios',
+		'action'       => 'command',
+		'p_command'    => 'ADD_HOST_COMMENT',
+		'p_host_name'  => 'web1 (rack:2)',
+		'p_persistent' => '0',
+		'p_author'     => 'e2e',
+		'p_comment'    => 'first; see https://example.com/a?b=1&c=2',
 	));
 
 	expect(npc_rs_json($response))->toBe(array('success' => true));
@@ -409,12 +430,8 @@ it('keeps a hostile host name inside one field of one command', function (string
 	$commands = npc_rs_commands();
 
 	expect($commands)->toHaveCount(1);
-	expect(substr_count($commands[0], ';'))->toBe(4);
-})->with(array(
-	'separator and new line' => array("web1;DISABLE_NOTIFICATIONS\nDISABLE_EVENT_HANDLERS"),
-	'carriage return'        => array("web1\rDISABLE_NOTIFICATIONS"),
-	'semicolons only'        => array(';;;'),
-));
+	expect(preg_replace('/^\[\d+\] /', '', $commands[0]))->toBe('ADD_HOST_COMMENT;web1 (rack:2);0;npc_e2e_commander;first; see https://example.com/a?b=1&c=2');
+});
 
 it('rejects an unknown or incomplete command', function (array $fields, string $message) {
 	$response = npc_rs_request('commander', 'POST', array('module' => 'nagios', 'action' => 'command') + $fields);

@@ -47,14 +47,14 @@ it('allows 255 characters in a text argument and 1024 in the comment', function 
 	expect($nagios->getCommand())->toContain(';' . str_repeat('a', 255) . ';' . str_repeat('c', 1024) . "\n");
 });
 
-it('refuses a text argument of 256 characters and a comment of 1025', function (array $override, string $param) {
+it('refuses a text argument of 256 characters and a comment of 1025', function (array $override, string $param, int $max) {
 	$nagios = new NagiosCmd();
 
 	expect($nagios->setCommand('SCHEDULE_HOST_DOWNTIME', npc_cmd_downtime_args($override)))->toBeFalse();
-	expect($nagios->message)->toBe($param . ' contains characters that are not allowed or is too long.');
+	expect($nagios->message)->toBe($param . ' must not be longer than ' . $max . ' characters.');
 })->with(array(
-	'author'  => array(array('author' => str_repeat('a', 256)), 'author'),
-	'comment' => array(array('comment' => str_repeat('c', 1025)), 'comment'),
+	'author'  => array(array('author' => str_repeat('a', 256)), 'author', 255),
+	'comment' => array(array('comment' => str_repeat('c', 1025)), 'comment', 1024),
 ));
 
 it('refuses the delete character in every text argument', function () {

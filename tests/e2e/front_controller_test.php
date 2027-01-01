@@ -72,6 +72,42 @@ it('writes a Nagios command only for a POST request', function () {
 	expect(file_get_contents($file))->toMatch('/^\[\d+\] ENABLE_NOTIFICATIONS\n$/');
 });
 
+/** POST an ADD_SVC_COMMENT command; returns the reply and what reached the command file. */
+function npc_e2e_send_comment(array $fields) {
+	$file = sys_get_temp_dir() . '/npc-e2e-cmd-' . uniqid();
+	file_put_contents($file, '');
+
+	$run = npc_e2e_run(array(
+		'method'  => 'POST',
+		'get'     => array('module' => 'nagios', 'action' => 'command'),
+		'post'    => $fields + array('p_command' => 'ADD_SVC_COMMENT', 'p_host_name' => 'web1', 'p_service_description' => 'Disk (C:) #1', 'p_persistent' => 'true', 'p_comment' => 'ok'),
+		'options' => array('npc_config_type' => '1', 'npc_nagios_commands' => '1', 'npc_nagios_cmd_path' => $file),
+		'rows'    => array('db_fetch_cell_prepared' => array('FROM user_auth' => 'ann')),
+	));
+
+	return array(json_decode($run['stdout'], true), preg_replace('/^\[\d+\] /', '', (string) file_get_contents($file)));
+}
+
+it('sends names and comments to Nagios as they were entered', function () {
+	$comment = "see https://wiki/x?id=3 (won't fix); 50% > \"limit\" & more";
+
+	expect(npc_e2e_send_comment(array('p_comment' => $comment)))->toBe(array(
+		array('success' => true),
+		"ADD_SVC_COMMENT;web1;Disk (C:) #1;1;ann;" . $comment . "\n",
+	));
+});
+
+it('refuses a command value the command format cannot carry and sends nothing', function (array $fields, string $message) {
+	expect(npc_e2e_send_comment($fields))->toBe(array(array('success' => false, 'msg' => $message), ''));
+})->with(array(
+	'line break in the comment' => array(array('p_comment' => "one\r\ntwo"), 'comment must not contain a line break or another control character.'),
+	'second command'            => array(array('p_comment' => "x\n[1] DISABLE_NOTIFICATIONS"), 'comment must not contain a line break or another control character.'),
+	'line break in a name'      => array(array('p_host_name' => "web1\n"), 'host_name must not contain a line break or another control character.'),
+	'semicolon in a name'       => array(array('p_service_description' => 'Disk;1'), 'service_description must not contain a semicolon, which separates the fields of a Nagios command.'),
+	'command name'              => array(array('p_command' => "ADD_SVC_COMMENT\n"), "ADD_SVC_COMMENT\n is not a valid command."),
+	'list instead of a text'    => array(array('p_comment' => array('a')), 'Invalid request parameter.'),
+));
+
 it('does not let a request overwrite controller properties', function () {
 	$run = npc_e2e_run(array('get' => array('module' => 'hosts', 'action' => 'summary', 'p_config_type' => '99')));
 

@@ -176,7 +176,11 @@ function html_escape($string) {
 	return htmlspecialchars((string) $string, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 }
 
-function __($text, $domain = 'cacti') {
+function __($text, ...$args) {
+	if ($args && preg_match('/%(?:\d+\$)?[sd]/', str_replace('%%', '', $text))) {
+		return vsprintf($text, $args);
+	}
+
 	return $text;
 }
 
